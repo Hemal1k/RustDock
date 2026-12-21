@@ -968,16 +968,12 @@ fn updates(r: &mut Rows) {
         // the test version never updates itself
         r.later("Check for updates");
     } else {
-        r.toggle("Check for updates automatically", None, "CheckUpdates");
-        let every = [
-            "Every hour",
-            "Every 3 hours",
-            "Every 6 hours",
-            "Every 12 hours",
-            "Once a day",
-        ];
-        r.choice("How often to check", "UpdateInterval", &every)
-            .when(|s, _| s.check_updates);
+        let when = "After the start and then every 12 hours";
+        r.toggle(
+            "Check for updates automatically",
+            Some(when),
+            "CheckUpdates",
+        );
         let quietly = "In the background, without the window of the installer – the dock starts again by itself";
         r.toggle(
             "Install updates automatically",

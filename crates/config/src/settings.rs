@@ -336,7 +336,6 @@ settings! {
     /// New versions looked for on GitHub after the start and then regularly (on: the update is what the user asked for).
     check_updates CheckUpdates: bool = true,
     /// How often the automatic check looks: 0 every hour, 1 every 3 hours, 2 every 6 hours (default), 3 every 12 hours, 4 once a day.
-    update_interval UpdateInterval: i32 = 2 in 0..=4,
     /// A new version found by the automatic check is installed at once (installed dock only; off by default).
     install_updates InstallUpdates: bool = false,
     /// A version the user chose to skip ("1.6.0"): not offered by the automatic check.
@@ -592,7 +591,7 @@ mod tests {
 
     #[test]
     fn all_settings_there_and_back() {
-        assert_eq!(Settings::KEYS.len(), 156);
+        assert_eq!(Settings::KEYS.len(), 155);
         let s = Settings {
             weather_city: "Plzeň \"+\" \\ \t".into(),
             magnification: 1.15,

@@ -1765,7 +1765,7 @@ impl Dock {
         if now < due {
             return Ok(());
         }
-        u.due.replace(Some(now + updater::every(s.update_interval)));
+        u.due.replace(Some(now + updater::EVERY));
         if !s.check_updates {
             if u.found.replace(None).is_some() {
                 self.update_status()?;

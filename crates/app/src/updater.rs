@@ -114,17 +114,8 @@ pub fn offered(release: &Release, skipped: &str, quiet: bool) -> bool {
     release.version > current() && !(quiet && skipped == release.version_text())
 }
 
-/// The time between the automatic checks (`UpdateInterval`: every hour, 3, 6, 12 hours, once a day).
-pub fn every(interval: i32) -> std::time::Duration {
-    let hours = match interval {
-        0 => 1,
-        1 => 3,
-        3 => 12,
-        4 => 24,
-        _ => 6,
-    };
-    std::time::Duration::from_secs(hours * 3600)
-}
+/// The time between the automatic checks: the first comes 30 s after the start.
+pub const EVERY: std::time::Duration = std::time::Duration::from_secs(12 * 3600);
 
 /// "/CURRENTUSER" when the installer put this dock among the programs of the user, "/ALLUSERS" when into Program Files
 /// for all users; none for the zip / portable one.
