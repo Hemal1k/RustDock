@@ -520,30 +520,6 @@ fn general(r: &mut Rows, f: &Facts) {
     ];
     r.choice("Notification position", "ToastPosition", &places)
         .note = Some("At the clock, top right with the top bar");
-    r.header("Updates");
-    if !logic::brand::PRODUCTION {
-        // the test version never updates itself
-        r.later("Check for updates");
-    } else {
-        r.toggle("Check for updates automatically", None, "CheckUpdates");
-        let every = [
-            "Every hour",
-            "Every 3 hours",
-            "Every 6 hours",
-            "Every 12 hours",
-            "Once a day",
-        ];
-        r.choice("How often to check", "UpdateInterval", &every)
-            .when(|s, _| s.check_updates);
-        let quietly = "In the background, without the window of the installer – the dock starts again by itself";
-        r.toggle(
-            "Install updates automatically",
-            Some(quietly),
-            "InstallUpdates",
-        )
-        .when(|s, f| s.check_updates && f.installed);
-        r.add("Check for updates", None, Row::CheckUpdate);
-    }
     r.header("Colors and effects");
     r.choice("App theme", "ThemeMode", &["Automatic", "Light", "Dark"]);
     let os = ["Light", "Dark", "Sunrise and sunset", "Custom interval"];
@@ -985,6 +961,34 @@ fn keys(r: &mut Rows) {
     }
 }
 
+/// Updates of the dock itself, on the About page.
+fn updates(r: &mut Rows) {
+    r.header("Updates");
+    if !logic::brand::PRODUCTION {
+        // the test version never updates itself
+        r.later("Check for updates");
+    } else {
+        r.toggle("Check for updates automatically", None, "CheckUpdates");
+        let every = [
+            "Every hour",
+            "Every 3 hours",
+            "Every 6 hours",
+            "Every 12 hours",
+            "Once a day",
+        ];
+        r.choice("How often to check", "UpdateInterval", &every)
+            .when(|s, _| s.check_updates);
+        let quietly = "In the background, without the window of the installer – the dock starts again by itself";
+        r.toggle(
+            "Install updates automatically",
+            Some(quietly),
+            "InstallUpdates",
+        )
+        .when(|s, f| s.check_updates && f.installed);
+        r.add("Check for updates", None, Row::CheckUpdate);
+    }
+}
+
 fn about(r: &mut Rows) {
     r.header("Rust Dock");
     r.add("Author", None, Row::Info("Hemalik".into()));
@@ -994,6 +998,7 @@ fn about(r: &mut Rows) {
         format!("{} (test)", env!("CARGO_PKG_VERSION"))
     };
     r.add("Version", None, Row::Info(version));
+    updates(r);
     r.header("Links");
     r.add("", None, Row::Links);
     r.header("Diagnostics");

@@ -552,6 +552,8 @@ impl SettingsWindow {
     }
 
     fn rebuild(&self) {
+        // the title in the language of the moment (the window is made before the language may change)
+        self.window.set_title(t(TITLE));
         *self.pages.borrow_mut() = pages::pages(&self.facts.borrow());
     }
 
