@@ -1,4 +1,4 @@
-//! The language of the texts: `language.txt` beside the settings (`%LocalAppData%\RustDock`) holds auto, en or cs. A
+//! The language of the texts: `language.txt` in the settings folder (`%LocalAppData%\RustDock\Config`) holds auto, en or cs. A
 //! language picked in the settings is written there and every running part of the dock switches to it at once, without
 //! a restart. At the start the file wins over the own setting. Only the production build writes the file, the test
 //! version only reads it.
@@ -16,9 +16,7 @@ thread_local! {
 }
 
 fn file() -> Option<PathBuf> {
-    config::data_folder()
-        .parent()
-        .map(|d| d.join("language.txt"))
+    Some(config::data_folder().join("language.txt"))
 }
 
 fn modified() -> Option<SystemTime> {
