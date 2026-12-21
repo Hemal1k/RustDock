@@ -15,7 +15,6 @@ pub struct Facts {
     /// More than one keyboard layout.
     pub keyboards: bool,
     pub outlook: bool,
-    pub launcher: bool,
     /// Installed by its installer: it can update itself (the production build).
     pub installed: bool,
     pub legacy_gpu: bool,
@@ -84,8 +83,6 @@ pub enum Row {
     Calendars,
     /// "Open": the setup guide.
     Guide,
-    /// "Open": HeMi Launcher, which keeps the HeMi apps up to date.
-    Launcher,
     /// "Check now" with what it found ("HeMiDock 2.0.1 is available.") and then "Install" or "Download".
     CheckUpdate,
 }
@@ -526,14 +523,7 @@ fn general(r: &mut Rows, f: &Facts) {
     r.header("Updates");
     if !logic::brand::PRODUCTION {
         // the test version never updates itself
-        r.later(if f.launcher {
-            "Updates by HeMi Launcher"
-        } else {
-            "Check for updates"
-        });
-    } else if f.launcher {
-        // HeMi Launcher keeps the HeMi apps up to date: no own checks here
-        r.add("Updates by HeMi Launcher", None, Row::Launcher);
+        r.later("Check for updates");
     } else {
         r.toggle("Check for updates automatically", None, "CheckUpdates");
         let every = [

@@ -26,7 +26,7 @@ enum Sign {
     Both(char),
     /// Updates of Windows wait for a restart: the sign with a dot in the accent colour.
     Update,
-    /// New versions of HeMi apps in HeMi Launcher: an "H" in a rounded square and an arrow down.
+    /// A new version of HeMiDock: an "H" in a rounded square and an arrow down.
     AppUpdate,
     /// The shield of Windows Security: 0 all is well, 1 an action recommended, 2 an action needed, 3 no antivirus on.
     Shield(u8),
@@ -44,7 +44,7 @@ enum Tone {
 /// A status sign with a menu of its own on the right button (the rest of the status opens the control center).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Special {
-    /// New versions of HeMi apps (and of the dock itself).
+    /// A new version of the dock itself.
     AppUpdate,
     /// Updates of Windows wait for a restart.
     Update,

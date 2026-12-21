@@ -1,6 +1,5 @@
 //! New versions from the releases of the project on GitHub: checked a moment after the start
-//! and then as often as chosen, only by the production build and only without HeMi Launcher (then the updates are its
-//! job). A newer one shows among the signs of the status icons; an installed dock downloads its installer, checks it
+//! and then as often as chosen, only by the production build. A newer one shows among the signs of the status icons; an installed dock downloads its installer, checks it
 //! against `SHA256SUMS.txt` of the same release and runs it quietly (the dock ends, the installer starts it again), a
 //! portable one opens the page of the release.
 

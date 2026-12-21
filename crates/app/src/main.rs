@@ -488,7 +488,7 @@ mod tests {
             bluetooth_battery: vec![("Sluchátka".into(), 70)],
             update_restart: true,
             shield: Some(1),
-            app_updates: vec!["HeMiPix 1.1.0".into()],
+            app_updates: vec!["HeMiDock 9.0.0".into()],
             quiet: true,
             ..Default::default()
         };

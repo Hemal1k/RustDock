@@ -59,7 +59,7 @@ begin
     ModePage.SelectedValueIndex := 0;
 end;
 
-{ chosen already: the copy for all users, or /CURRENTUSER or /ALLUSERS on the command line (HeMi Launcher, updates) }
+{ chosen already: the copy for all users, or /CURRENTUSER or /ALLUSERS on the command line (updates) }
 <event('ShouldSkipPage')>
 function OneWindowSkip(PageID: Integer): Boolean;
 begin
@@ -78,9 +78,8 @@ begin
   if ModePage.SelectedValueIndex <> 1 then Exit;
   Result := False;
   Params := '/ALLUSERS /LANG=' + ActiveLanguage;
-  if CmdHas('/LAUNCHER') then Params := Params + ' /LAUNCHER';
   { Setup asks for administrator (UAC) itself when started with /ALLUSERS. Inno does not start its own exe from the
-    script, so cmd starts it, and waits: whoever started this Setup (HeMi Launcher) waits for the installation too. }
+    script, so cmd starts it, and waits: whoever started this Setup waits for the installation too. }
   WizardForm.Hide;
   if Exec(ExpandConstant('{cmd}'), '/c start "" /wait "' + ExpandConstant('{srcexe}') + '" ' + Params,
     '', SW_HIDE, ewWaitUntilTerminated, Code) and ((Code = 0) or (Code = 2) or (Code = 5)) then
@@ -117,9 +116,9 @@ end;
 
 function GetCurrentProcessId: Cardinal; external 'GetCurrentProcessId@kernel32.dll stdcall';
 
-{ started by hand (Settings of Windows, the Start menu, HeMi Launcher): again with the question in the window. The new
+{ started by hand (Settings of Windows, the Start menu): again with the question in the window. The new
   one starts only after this one has ended: this one holds unins000.dat (a new one started at once could not open it,
-  error 32 – tested). HeMi Launcher waits while unins000.exe runs. }
+  error 32 – tested). }
 <event('InitializeUninstall')>
 function OneWindowUninstall: Boolean;
 var
