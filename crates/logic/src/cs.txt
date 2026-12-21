@@ -668,9 +668,6 @@ HeMiDock {0} is available.	Je dostupný HeMiDock {0}.
 Install	Nainstalovat
 Download	Stáhnout
 Click: install	Kliknutím nainstalujete
-Click: open HeMi Launcher	Kliknutím otevřete HeMi Launcher
-New versions in HeMi Launcher:	Nové verze v HeMi Launcheru:
-Updates by HeMi Launcher	Aktualizace přes HeMi Launcher
 Install HeMiDock {0}	Nainstalovat HeMiDock {0}
 Download HeMiDock {0}	Stáhnout HeMiDock {0}
 What's new	Co je nového
@@ -773,5 +770,4 @@ Opens Start with the search	Otevře Start s hledáním
 Menu of the Start button	Nabídka tlačítka Start
 Force quit	Vynutit ukončení
 Not available yet	Zatím není k dispozici
-Open HeMi Launcher	Otevřít HeMi Launcher
 Choose a colour	Vybrat barvu

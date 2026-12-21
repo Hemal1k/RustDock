@@ -8,7 +8,6 @@ pub mod file_search;
 pub mod fullscreen;
 pub mod game_mode;
 pub mod keys;
-pub mod launcher;
 pub mod notify;
 pub mod peek;
 pub mod programs;

@@ -1166,7 +1166,7 @@ impl SettingsWindow {
                 let middle = Style::new(Font::Text, 14.0, Align::Middle);
                 p.text(t("Save"), r, middle, c.text);
             }
-            Row::Guide | Row::Launcher => {
+            Row::Guide => {
                 button(r, Some(Spot::Row(i)));
                 let middle = Style::new(Font::Text, 14.0, Align::Middle);
                 p.text(t("Open"), r, middle, c.text);
@@ -1387,7 +1387,6 @@ impl SettingsWindow {
                 | Row::NewSpace
                 | Row::Calendars
                 | Row::Guide
-                | Row::Launcher
                 | Row::CheckUpdate => {
                     if placed.control.inset(-4.0).contains(x, y) {
                         return Some(Spot::Row(i));
@@ -1768,7 +1767,6 @@ impl SettingsWindow {
                     open();
                 }
             }
-            Row::Launcher => shell::launcher::open(),
             Row::CheckUpdate => self.check_update(),
             Row::Calendars => {
                 // Outlook may take a moment (it may have to start): on a thread of its own
@@ -2511,7 +2509,7 @@ fn control_place(gfx: &ui::Gfx, row: &Row, card: Rect, s: &Settings) -> Rect {
         Row::AddRule => middle((gfx.measure(t("Add…"), BODY) + 32.0).max(100.0), BOX),
         Row::Calendars => middle((gfx.measure(t("Choose…"), BODY) + 32.0).max(100.0), BOX),
         Row::NewSpace => middle((gfx.measure(t("Save"), BODY) + 32.0).max(100.0), BOX),
-        Row::Guide | Row::Launcher => middle((gfx.measure(t("Open"), BODY) + 32.0).max(100.0), BOX),
+        Row::Guide => middle((gfx.measure(t("Open"), BODY) + 32.0).max(100.0), BOX),
         Row::CheckUpdate => middle(420.0, BOX),
         Row::Space(_) | Row::OwnZones => {
             let parts = space_parts(gfx, Rect::default(), buttons_of(row));
@@ -2681,7 +2679,6 @@ fn facts(paths: &[String]) -> Facts {
         keyboards: h.keyboards,
         weather: crate::weather::tip(),
         outlook: h.outlook,
-        launcher: shell::launcher::exe().is_some(),
         installed: crate::updater::installed_for().is_some(),
         legacy_gpu: h.legacy_gpu,
         mobile: h.mobile,

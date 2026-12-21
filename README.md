@@ -4,7 +4,7 @@
 
 A modern replacement for the Windows taskbar. Your apps sit in a dock next to the notification area, status icons and the clock, and HeMiDock adds its own Start menu, control center, calendar and window manager. Written in Rust: one small, fast program, nothing else to install.
 
-**[Download](https://github.com/Hemal1k/HeMiDock/releases/latest)** · [Project page](https://hemal1k.github.io/hemidock.html) · [Report a problem](https://github.com/Hemal1k/HeMiDock/issues)
+**[Download](https://github.com/Hemal1k/HeMiDock/releases/latest)** · [Report a problem](https://github.com/Hemal1k/HeMiDock/issues)
 
 ![HeMiDock](.github/screenshot.png)
 
@@ -14,8 +14,8 @@ A modern replacement for the Windows taskbar. Your apps sit in a dock next to th
 
 | File | For |
 |---|---|
-| `HeMiDock-Setup.exe` | The installer – just for you (no administrator) or for all users (Program Files), x64 or ARM64. It installs over an earlier HeMiDock and keeps its settings. New versions are offered by the app itself (or by [HeMi Launcher](https://github.com/Hemal1k/HeMiLauncher) when it is installed). |
-| `HeMiDock-Portable.exe` | Just the program for x64; run it from any folder. Updates by hand – or by HeMi Launcher. |
+| `HeMiDock-Setup.exe` | The installer – just for you (no administrator) or for all users (Program Files), x64 or ARM64. It installs over an earlier HeMiDock and keeps its settings. New versions are found and installed by the app itself. |
+| `HeMiDock-Portable.exe` | Just the program for x64; run it from any folder. The app tells you about a new version; you download it by hand. |
 | `HeMiDock-Portable-arm64.exe` | The same for Windows on ARM. |
 
 Requirements: Windows 10 2004 or newer / Windows 11, x64 or ARM64. No runtime to install.

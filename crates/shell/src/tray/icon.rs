@@ -243,7 +243,6 @@ impl TrayIcon {
             "monotificationux.exe",
             "musnotifyicon.exe",
             "musnotification.exe",
-            "hemilauncher.exe",
         ];
         !self.hidden
             && !OWN.contains(&self.guid)

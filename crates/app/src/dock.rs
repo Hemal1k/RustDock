@@ -806,9 +806,7 @@ pub struct Dock {
     desks: RefCell<shell::virtual_desktops::Desktops>,
     /// The clock the notifications of Windows went to last.
     toast_anchor: Cell<Option<shell::toasts::Anchor>>,
-    /// What HeMi Launcher found, read every 30 s (when, and the list).
-    app_updates: RefCell<(Option<Instant>, Vec<String>)>,
-    /// The own updates of the production build (without HeMi Launcher).
+    /// The own updates of the production build.
     own_update: OwnUpdate,
     /// Restart or Shut down of the search after its first Enter, and when.
     quick_armed: RefCell<Option<(String, Instant)>>,
@@ -1030,7 +1028,6 @@ impl Dock {
             seconds: RefCell::default(),
             desks: RefCell::new(shell::virtual_desktops::read()),
             quick_armed: RefCell::default(),
-            app_updates: RefCell::default(),
             own_update: OwnUpdate::default(),
             toast_anchor: Cell::default(),
             weather: RefCell::default(),
@@ -1732,31 +1729,7 @@ impl Dock {
         shell::toasts::apply(place, anchor);
     }
 
-    /// The new versions HeMi Launcher found, read every 30 seconds (a small file).
-    fn watch_launcher(&self) -> Result<()> {
-        let due = self
-            .app_updates
-            .borrow()
-            .0
-            .is_none_or(|at| at.elapsed() >= Duration::from_secs(30));
-        if !due {
-            return Ok(());
-        }
-        let found = shell::launcher::updates();
-        let changed = {
-            let mut a = self.app_updates.borrow_mut();
-            a.0 = Some(Instant::now());
-            std::mem::replace(&mut a.1, found.clone()) != found
-        };
-        if changed {
-            self.update_status()
-        } else {
-            Ok(())
-        }
-    }
-
-    /// The own updates: only the production build, only without HeMi Launcher; the
-    /// first look 30 s after the start, then as often as chosen. A found version shows among the signs; with "Install
+    /// The own updates: only the production build; the first look 30 s after the start, then as often as chosen. A found version shows among the signs; with "Install
     /// updates automatically" an installed dock installs it at once.
     fn watch_own_update(&self) -> Result<()> {
         if !logic::brand::PRODUCTION {
@@ -1793,8 +1766,7 @@ impl Dock {
             return Ok(());
         }
         u.due.replace(Some(now + updater::every(s.update_interval)));
-        // with HeMi Launcher the updates are its job: the dock only shows what it found
-        if !s.check_updates || shell::launcher::exe().is_some() {
+        if !s.check_updates {
             if u.found.replace(None).is_some() {
                 self.update_status()?;
             }
@@ -1827,7 +1799,7 @@ impl Dock {
         let now = self.watch.last();
         let s = &self.look().settings;
         let mut items = vec![];
-        // a new version of the dock itself (the production build without HeMi Launcher)
+        // a new version of the dock itself (the production build)
         let own = self
             .own_update
             .found
@@ -1872,17 +1844,6 @@ impl Dock {
                 items.push(MenuItem::new('\u{E896}', busy, || {}));
             }
             items.push(MenuItem::line());
-        }
-        let apps = self.app_updates.borrow().1.clone();
-        if !apps.is_empty() && only == Special::AppUpdate {
-            items.push(MenuItem::new(
-                '\u{E896}',
-                t("Open HeMi Launcher"),
-                shell::launcher::open,
-            ));
-            for app in apps {
-                items.push(MenuItem::new('\u{E8FC}', app, shell::launcher::open));
-            }
         }
         if s.show_status_signs && now.update_restart && only == Special::Update {
             if !items.is_empty() {
@@ -1964,11 +1925,13 @@ impl Dock {
             .as_ref()
             .and_then(|w| Some((w.glyph?, w.text.clone())));
         now.shield = self.shield(&now);
-        now.app_updates = self.app_updates.borrow().1.clone();
-        if let Some(r) = &*self.own_update.found.borrow() {
-            now.app_updates
-                .push(format!("HeMiDock {}", r.version_text()));
-        }
+        now.app_updates = self
+            .own_update
+            .found
+            .borrow()
+            .iter()
+            .map(|r| format!("HeMiDock {}", r.version_text()))
+            .collect();
         // a drive came or went: the button comes or goes
         let drives = now.removable.clone();
         if self.removable.replace(drives) != now.removable {
@@ -5269,7 +5232,6 @@ impl Dock {
                     self.start_warm
                         .set(self.start.warm(self.start_point(), &settings));
                 }
-                check("tick", self.watch_launcher());
                 check("tick", self.watch_own_update());
                 self.apply_toasts();
                 // windows Windows moved only for the dock go back; no outline around the windows when it is off

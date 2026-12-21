@@ -83,8 +83,8 @@ Source: "..\assets\ThirdPartyNotices.txt"; DestDir: "{app}\Assets"; Flags: ignor
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 ; ticked for a new installation; over an earlier one it shows how it is now (AutostartPage)
 Name: "autostart"; Description: "{cm:StartAtSignIn}"; GroupDescription: "{cm:Startup}"
-Name: "updates"; Description: "{cm:UpdateCheck}"; GroupDescription: "{cm:Updates}"; Check: NotFromLauncher
-Name: "updatesinstall"; Description: "{cm:UpdateInstall}"; GroupDescription: "{cm:Updates}"; Flags: unchecked; Check: NotFromLauncher
+Name: "updates"; Description: "{cm:UpdateCheck}"; GroupDescription: "{cm:Updates}"
+Name: "updatesinstall"; Description: "{cm:UpdateInstall}"; GroupDescription: "{cm:Updates}"; Flags: unchecked
 
 [Icons]
 Name: "{autoprograms}\HeMiDock"; Filename: "{app}\HeMiDock.exe"; AppUserModelID: "HeMi.HeMiDock"
@@ -93,7 +93,7 @@ Name: "{autodesktop}\HeMiDock"; Filename: "{app}\HeMiDock.exe"; Tasks: desktopic
 [Run]
 Filename: "{app}\HeMiDock.exe"; Parameters: "--repair"; Flags: runasoriginaluser nowait runhidden; Check: WasInstalled
 ; the start at sign-in as ticked (a shortcut in the folder Startup - as the switch in the settings), for the
-; user who started the installer; a quiet installation (an update, HeMi Launcher) leaves it as it is
+; user who started the installer; a quiet installation (an update) leaves it as it is
 Filename: "{app}\HeMiDock.exe"; Parameters: "--autostart on"; Flags: runasoriginaluser runhidden waituntilterminated; Tasks: autostart; Check: not WizardSilent
 Filename: "{app}\HeMiDock.exe"; Parameters: "--autostart off"; Flags: runasoriginaluser runhidden waituntilterminated; Tasks: not autostart; Check: not WizardSilent
 Filename: "{app}\HeMiDock.exe"; Description: "{cm:LaunchAfter}"; Flags: nowait postinstall skipifsilent runasoriginaluser
@@ -131,11 +131,6 @@ var
   WasRunning: Boolean;
   Upgrade: Boolean;
   AutostartShown: Boolean;
-
-function NotFromLauncher: Boolean;
-begin
-  Result := Pos('/LAUNCHER', Uppercase(GetCmdTail)) = 0;
-end;
 
 function WasInstalled: Boolean;
 begin
@@ -228,8 +223,8 @@ var
 begin
   if WizardSilent and Upgrade then Exit;
   Check := 0; Install := 0;
-  if NotFromLauncher and WizardIsTaskSelected('updates') then Check := 1;
-  if NotFromLauncher and WizardIsTaskSelected('updates') and WizardIsTaskSelected('updatesinstall') then Install := 1;
+  if WizardIsTaskSelected('updates') then Check := 1;
+  if WizardIsTaskSelected('updates') and WizardIsTaskSelected('updatesinstall') then Install := 1;
   RegWriteDWordValue(HKCU, 'Software\HeMi\HeMiDock', 'SetupCheckUpdates', Check);
   RegWriteDWordValue(HKCU, 'Software\HeMi\HeMiDock', 'SetupInstallUpdates', Install);
 end;
