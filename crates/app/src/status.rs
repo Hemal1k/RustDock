@@ -343,32 +343,22 @@ impl Signs {
                     p.fill(at, dot / 2.0, c.accent);
                 }
                 Sign::Shield(state) => {
+                    // the outline in the colour of the text, a small full shield inside in the colour of the state
                     let color = match state {
                         0 => c.text,
                         1 => c.caution,
                         _ => critical(c),
                     };
-                    let shield = if matches!(state, 1 | 2) {
-                        '\u{E730}'
-                    } else {
-                        '\u{EA18}'
-                    };
-                    p.glyph(shield, square, w, color);
-                    // inside: a check when all is well, × when no antivirus is on
-                    if *state == 0 {
-                        // the check drawn by hand (the check of the font was thinner than the shield and sat
-                        // low): half the icon, half a point above the middle, with the line of the shield
-                        let (h, cx, cy) = (w * 0.5, x + w / 2.0, middle - 0.5);
-                        let points = [
-                            (cx - h * 0.45, cy + h * 0.02),
-                            (cx - h * 0.12, cy + h * 0.33),
-                            (cx + h * 0.45, cy - h * 0.30),
-                        ];
-                        p.polyline(&points, (w * 0.075).max(1.0), color);
-                    } else if *state == 3 {
-                        let s = (w * 0.6).round();
-                        let at = Rect::new(x + (w - s) / 2.0, middle - s / 2.0, s, s);
-                        p.glyph('\u{E711}', at, s, color);
+                    let outline = shield_points(x, square.y, w);
+                    p.polyline(&outline, (w * 0.085).max(1.0), c.text);
+                    let (s, ix, iy) = (w * 0.5, x + w * 0.25, square.y + w * 0.24);
+                    p.fill_shape(&shield_points(ix, iy, s), color);
+                    // no antivirus: a × cut out of the small shield
+                    if *state == 3 {
+                        let at = |px: f32, py: f32| (ix + px * s / 16.0, iy + py * s / 16.0);
+                        let line = (s * 0.13).max(1.0);
+                        p.polyline(&[at(5.6, 5.8), at(10.4, 10.6)], line, c.solid);
+                        p.polyline(&[at(10.4, 5.8), at(5.6, 10.6)], line, c.solid);
                     }
                 }
                 Sign::Bluetooth(linked) => {
@@ -575,6 +565,29 @@ pub fn monitor_parts(s: &Settings, m: &system::monitor::Sample, bar: bool) -> Ve
 }
 
 /// The red of Windows for what needs an action (SystemFillColorCritical).
+/// The shield of Windows Security on 16 × 16 units in the square at (x, y) `s` wide: flat shoulders, round bottom; the
+/// first point again at the end, so that a polyline closes it.
+fn shield_points(x: f32, y: f32, s: f32) -> Vec<(f32, f32)> {
+    let mut pts = vec![(8.0, 1.0), (14.0, 3.0), (14.0, 7.6)];
+    let mut curve = |a: (f32, f32), b: (f32, f32), c: (f32, f32), d: (f32, f32)| {
+        for i in 1..=12 {
+            let t = i as f32 / 12.0;
+            let u = 1.0 - t;
+            let f = |p: f32, q: f32, r: f32, s: f32| {
+                u * u * u * p + 3.0 * u * u * t * q + 3.0 * u * t * t * r + t * t * t * s
+            };
+            pts.push((f(a.0, b.0, c.0, d.0), f(a.1, b.1, c.1, d.1)));
+        }
+    };
+    curve((14.0, 7.6), (14.0, 12.0), (11.0, 14.2), (8.0, 15.2));
+    curve((8.0, 15.2), (5.0, 14.2), (2.0, 12.0), (2.0, 7.6));
+    pts.extend([(2.0, 3.0), (8.0, 1.0), (14.0, 3.0)]);
+    let k = s / 16.0;
+    pts.into_iter()
+        .map(|(px, py)| (x + px * k, y + py * k))
+        .collect()
+}
+
 pub fn critical(c: &Palette) -> ui::Color {
     if c.light {
         ui::Color(0xFFC4_2B1C)

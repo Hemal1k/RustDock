@@ -716,6 +716,33 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// The inside of a closed shape through the points.
+    pub fn fill_shape(&self, points: &[(f32, f32)], c: Color) {
+        let Some(b) = self.brush(c) else { return };
+        let Some(&(x0, y0)) = points.first() else {
+            return;
+        };
+        let at = |(x, y): (f32, f32)| Vector2 { X: x, Y: y };
+        // SAFETY: COM calls on live objects; the sink is closed before the geometry is drawn.
+        unsafe {
+            let Ok(factory) = self.ctx.GetFactory() else {
+                return;
+            };
+            let Ok(path) = factory.CreatePathGeometry() else {
+                return;
+            };
+            let Ok(sink) = path.Open() else { return };
+            sink.BeginFigure(at((x0, y0)), D2D1_FIGURE_BEGIN_FILLED);
+            let rest: Vec<Vector2> = points[1..].iter().map(|&p| at(p)).collect();
+            sink.AddLines(&rest);
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            if sink.Close().is_err() {
+                return;
+            }
+            self.ctx.FillGeometry(&path, &b, None);
+        }
+    }
+
     /// One line, cut with "…" when it does not fit.
     pub fn text(&self, text: &str, r: Rect, style: Style, c: Color) {
         let Ok(l) = self.gfx.layout(text, style, r.w.max(0.0), r.h) else {
