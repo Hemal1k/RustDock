@@ -1,5 +1,5 @@
 //! The start at sign-in and "Pin to Start" in Explorer, under the names
-//! of HeMiDock. Only the production build writes them: a test build would take them away from the installed dock, so
+//! of Rust Dock. Only the production build writes them: a test build would take them away from the installed dock, so
 //! there everything here does nothing.
 
 use logic::brand::PRODUCTION;
@@ -13,10 +13,10 @@ use windows::core::HSTRING;
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APPROVED_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-const VALUE_NAME: &str = "HeMiDock";
+const VALUE_NAME: &str = "Rust Dock";
 const APPROVED_FOLDER: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
-const LINK: &str = "HeMiDock.lnk";
+const LINK: &str = "RustDock.lnk";
 pub const STARTUP_ARG: &str = "--startup";
 
 // ───────────────────────── the registry of the user ─────────────────────────
@@ -131,20 +131,20 @@ fn exe() -> String {
 /// One task per user (tasks of all users share one folder).
 fn task_name() -> String {
     format!(
-        "HeMiDock ({})",
+        "Rust Dock ({})",
         std::env::var("USERNAME").unwrap_or_default()
     )
 }
 
 /// Switched off in Task Manager → Startup apps: Windows keeps the Run value and marks it (the first byte odd = off).
-/// What was chosen in the installer (Updates: look for them, install them): it writes it to HKCU\Software\HeMi\HeMiDock
+/// What was chosen in the installer (Updates: look for them, install them): it writes it to HKCU\Software\RustDock
 /// instead of starting the app; taken into the settings once and removed. True when
 /// something was taken.
 pub fn take_setup_choice(check: &mut bool, install: &mut bool) -> bool {
     if !PRODUCTION {
         return false;
     }
-    const KEY: &str = r"Software\HeMi\HeMiDock";
+    const KEY: &str = r"Software\RustDock";
     let mut took = false;
     if let Some(v) = read_dword(KEY, "SetupCheckUpdates") {
         *check = v != 0;
@@ -264,10 +264,10 @@ fn delete_task() {
 }
 
 /// Older versions switched off the delay of the startup apps of Windows and kept the value there before
-/// (`HKCU\Software\HeMi\HeMiDock\PrevStartupDelay`, -1: none): it is put back once.
+/// (`HKCU\Software\RustDock\PrevStartupDelay`, -1: none): it is put back once.
 fn restore_startup_delay() {
     const SERIALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize";
-    const OWN: &str = r"Software\HeMi\HeMiDock";
+    const OWN: &str = r"Software\RustDock";
     const VALUE: &str = "StartupDelayInMSec";
     const PREV: &str = "PrevStartupDelay";
     let Some(before) = read_dword(OWN, PREV) else {
@@ -283,7 +283,7 @@ fn restore_startup_delay() {
 
 // ───────────────────────── "Pin to Start" of Explorer ─────────────────────────
 
-const VERB: &str = "HeMiDock.PinToStart";
+const VERB: &str = "RustDock.PinToStart";
 const CLASSES: [&str; 2] = [
     r"Software\Classes\*\shell\",
     r"Software\Classes\Directory\shell\",
@@ -298,7 +298,7 @@ pub fn explorer_verb(on: bool) {
     const BLOCKED: &str = r"Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked";
     const PIN_TO_START: &str = "{470C0EBD-5D73-4d58-9CED-E91E22E23282}";
     if on {
-        write_text(BLOCKED, PIN_TO_START, "HeMiDock");
+        write_text(BLOCKED, PIN_TO_START, "Rust Dock");
     } else {
         delete_value(BLOCKED, PIN_TO_START);
     }

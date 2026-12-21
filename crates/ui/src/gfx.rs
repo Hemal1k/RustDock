@@ -631,7 +631,7 @@ impl<'a> Painter<'a> {
         }
     }
 
-    /// The moon of Do not disturb as HeMiDock draws it at the clock: an outlined crescent on 16 × 16 ("M9.3,1.6
+    /// The moon of Do not disturb as Rust Dock draws it at the clock: an outlined crescent on 16 × 16 ("M9.3,1.6
     /// A6.5,6.5 0 1 0 14.6,10.9 A5.3,5.3 0 0 1 9.3,1.6 Z", stroke 1.3), scaled into the square `r`.
     pub fn moon(&self, r: Rect, c: Color) {
         let Some(b) = self.brush(c) else { return };

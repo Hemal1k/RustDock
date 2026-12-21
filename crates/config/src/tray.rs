@@ -7,7 +7,7 @@ pub fn read(text: &str) -> Option<Vec<String>> {
     serde_json::from_str(text.trim_start_matches('\u{feff}')).ok()
 }
 
-/// The text of the file, exactly as HeMiDock writes it.
+/// The text of the file, exactly as Rust Dock writes it.
 pub fn write(icons: &[String]) -> String {
     let mut out = String::from("[");
     for (i, icon) in icons.iter().enumerate() {

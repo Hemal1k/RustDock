@@ -134,7 +134,7 @@ pub struct Look {
     time: RefCell<(String, String)>,
     /// The number of new notifications beside the clock, when shown.
     badge: Cell<Option<usize>>,
-    /// Do not disturb is on: the moon left of the time and date (`moon_at_clock`), as in HeMiDock.
+    /// Do not disturb is on: the moon left of the time and date (`moon_at_clock`), as in Rust Dock.
     moon: Cell<bool>,
 }
 
@@ -730,7 +730,7 @@ struct Layers {
 
 /// The notification area in place of the one of Windows.
 /// The own updates: what a check found, what came from its thread, when the next check is due, what the update does
-/// now ("Downloading HeMiDock 2.0.1…") and whether the installer runs (the dock ends).
+/// now ("Downloading Rust Dock 2.0.1…") and whether the installer runs (the dock ends).
 #[derive(Default)]
 pub struct OwnUpdate {
     found: RefCell<Option<crate::updater::Release>>,
@@ -1516,9 +1516,9 @@ impl Dock {
             app: folder.as_deref(),
             profile: &profile,
         };
-        let types = ("HeMiDock", "*.json");
+        let types = ("Rust Dock", "*.json");
         match action {
-            // the folder of the app (%AppData%\HeMi\HeMiDock, with Config, Logs and the program), not Config alone
+            // the folder of the app (%LocalAppData%\RustDock, with Config, Logs and the program), not Config alone
             // (the user, 2026-12-11)
             FileAction::Folder => {
                 if let Some(f) = &folder {
@@ -1527,7 +1527,7 @@ impl Dock {
                 }
             }
             FileAction::Export => {
-                let Some(file) = dialogs::save_file(owner, types, "HeMiDock-settings", "json")
+                let Some(file) = dialogs::save_file(owner, types, "RustDock-settings", "json")
                 else {
                     return Ok(());
                 };
@@ -1548,7 +1548,7 @@ impl Dock {
                     dialogs::info(
                         owner,
                         title,
-                        t("This file does not contain HeMiDock settings."),
+                        t("This file does not contain Rust Dock settings."),
                     );
                     return Ok(());
                 }
@@ -1602,7 +1602,7 @@ impl Dock {
             }
             FileAction::Reset => {
                 let text = t(
-                    "All settings of HeMiDock go back to how they were after installing. Pinned apps stay.",
+                    "All settings of Rust Dock go back to how they were after installing. Pinned apps stay.",
                 );
                 if dialogs::confirm(owner, t("Reset to defaults"), text) {
                     // the guide is not shown again
@@ -1817,9 +1817,9 @@ impl Dock {
                 let me = self.me.get().cloned();
                 let install = r.clone();
                 let text = if updater::installed_for().is_some() {
-                    t1("Install HeMiDock {0}", r.version_text())
+                    t1("Install Rust Dock {0}", r.version_text())
                 } else {
-                    t1("Download HeMiDock {0}", r.version_text())
+                    t1("Download Rust Dock {0}", r.version_text())
                 };
                 items.push(MenuItem::new('\u{E896}', text, move || {
                     if let Some(d) = me.as_ref().and_then(Weak::upgrade) {
@@ -1930,7 +1930,7 @@ impl Dock {
             .found
             .borrow()
             .iter()
-            .map(|r| format!("HeMiDock {}", r.version_text()))
+            .map(|r| format!("Rust Dock {}", r.version_text()))
             .collect();
         // a drive came or went: the button comes or goes
         let drives = now.removable.clone();
@@ -3306,7 +3306,7 @@ impl Dock {
         let r = l.places.apps[i];
         let height = ((r.w - look.sizes.icon) / 2.0).max(3.0) * self.window.scale();
         let at = l.apps[i].pixel_place(r.x, r.y);
-        // HeMiDock has its own speeds for the hop
+        // Rust Dock has its own speeds for the hop
         let speed = match look.settings.animation_speed {
             0 => 1.6,
             1 => 1.2,
@@ -5220,7 +5220,7 @@ impl Dock {
                 if tick == 25 {
                     self.calendar.prepare(&self.look().settings);
                 }
-                // another HeMi app changed the shared language: the texts follow at once
+                // the language file changed: the texts follow at once
                 if let Some(l) = crate::language::poll()
                     && l != self.look().settings.language
                 {

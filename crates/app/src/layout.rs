@@ -69,7 +69,7 @@ pub fn flip(r: Rect) -> Rect {
     Rect::new(r.y, r.x, r.h, r.w)
 }
 
-/// The buttons after Start, in the default order of HeMiDock.
+/// The buttons after Start, in the default order of Rust Dock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Extra {
     Search,

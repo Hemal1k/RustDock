@@ -1,4 +1,4 @@
-//! The pages of the settings as data, in the order and with the texts of HeMiDock (Settings/SettingsPages.cs): each row
+//! The pages of the settings as data, in the order and with the texts of Rust Dock (Settings/SettingsPages.cs): each row
 //! says which key of `settings.json` it changes and when it is shown.
 
 use crate::items;
@@ -83,17 +83,17 @@ pub enum Row {
     Calendars,
     /// "Open": the setup guide.
     Guide,
-    /// "Check now" with what it found ("HeMiDock 2.0.1 is available.") and then "Install" or "Download".
+    /// "Check now" with what it found ("Rust Dock 2.0.1 is available.") and then "Install" or "Download".
     CheckUpdate,
 }
 
-/// The pages of HeMiDock on GitHub and the licenses (`LICENSES`: the notices of the components).
+/// The pages of Rust Dock on GitHub and the licenses (`LICENSES`: the notices of the components).
 pub const LINKS: [(&str, &str); 4] = [
-    ("GitHub", "https://github.com/Hemal1k/HeMiDock"),
-    ("What's new", "https://github.com/Hemal1k/HeMiDock/releases"),
+    ("GitHub", "https://github.com/Hemal1k/RustDock"),
+    ("What's new", "https://github.com/Hemal1k/RustDock/releases"),
     (
         "Report a problem",
-        "https://github.com/Hemal1k/HeMiDock/issues",
+        "https://github.com/Hemal1k/RustDock/issues",
     ),
     ("Licenses", LICENSES),
 ];
@@ -112,7 +112,7 @@ pub fn open_licenses() {
         .and_then(|e| Some(e.parent()?.join("Assets").join("ThirdPartyNotices.txt")))
         .filter(|f| f.exists());
     let file = beside.or_else(|| {
-        let f = std::env::temp_dir().join("HeMiDock-ThirdPartyNotices.txt");
+        let f = std::env::temp_dir().join("RustDock-ThirdPartyNotices.txt");
         std::fs::write(&f, NOTICES).ok().map(|()| f)
     });
     if let Some(f) = file {
@@ -120,7 +120,7 @@ pub fn open_licenses() {
     }
 }
 
-/// The colours offered for the accent, as in HeMiDock.
+/// The colours offered for the accent, as in Rust Dock.
 pub const ACCENTS: [&str; 10] = [
     "#0078D4", "#5B5FC7", "#8764B8", "#C239B3", "#D13438", "#F7630C", "#F7B500", "#107C10",
     "#00B294", "#69797E",
@@ -486,7 +486,7 @@ fn power_page(r: &mut Rows) {
 fn general(r: &mut Rows, f: &Facts) {
     r.add("Setup guide", None, Row::Guide);
     r.choice("Language", "Language", &["Automatic", "English", "Čeština"]);
-    // the start at sign-in is the one of HeMiDock: only the production build changes it
+    // the start at sign-in is the one of Rust Dock: only the production build changes it
     if logic::brand::PRODUCTION {
         let note = "Also turns off the delay of Windows for the apps started at sign-in";
         r.toggle("Start at sign-in", Some(note), "StartAtSignIn");
@@ -986,7 +986,7 @@ fn keys(r: &mut Rows) {
 }
 
 fn about(r: &mut Rows) {
-    r.header("HeMiDock");
+    r.header("Rust Dock");
     r.add("Author", None, Row::Info("Richard Hemala".into()));
     let version = if logic::brand::PRODUCTION {
         env!("CARGO_PKG_VERSION").to_string()
@@ -1013,7 +1013,7 @@ pub fn pages(f: &Facts) -> Vec<Page> {
         page("quick", "Control center", '\u{E9E9}', |r| quick(r, f)),
         page("clock", "Clock and calendar", '\u{E823}', clock),
         page("keys", "Keyboard shortcuts", '\u{E765}', keys),
-        page("about", "About HeMiDock", '\u{E946}', about),
+        page("about", "About Rust Dock", '\u{E946}', about),
         // the sub-pages after the pages of the list on the left
         sub("menu", "dock", "Start button menu", menu_page),
         sub("side", "start", "Start menu side column", side_page),
@@ -1022,7 +1022,7 @@ pub fn pages(f: &Facts) -> Vec<Page> {
     ]
 }
 
-/// Choices of HeMiDock that are not stored: made of other keys.
+/// Choices of Rust Dock that are not stored: made of other keys.
 #[cfg(test)]
 pub(crate) const VIRTUAL: [&str; 8] = [
     "OsTheme",
@@ -1035,7 +1035,7 @@ pub(crate) const VIRTUAL: [&str; 8] = [
     "StatusAndTrayIconSize",
 ];
 
-/// The value of a row: the stored one, or one made of several (as the choices of HeMiDock that are not stored).
+/// The value of a row: the stored one, or one made of several (as the choices of Rust Dock that are not stored).
 pub fn value(s: &Settings, key: &str, windows_light: bool) -> f64 {
     match key {
         "OsTheme" => match s.os_theme_schedule {

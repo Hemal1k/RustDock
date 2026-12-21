@@ -209,7 +209,7 @@ fn is_generic(icon: &Pixels) -> bool {
     let generic = match known {
         Some(g) => g,
         None => {
-            let empty = std::env::temp_dir().join("HeMiDock-generic.exe");
+            let empty = std::env::temp_dir().join("RustDock-generic.exe");
             if !empty.exists() && std::fs::write(&empty, []).is_err() {
                 return false;
             }

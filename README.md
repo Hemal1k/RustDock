@@ -1,12 +1,12 @@
-# <img src="assets/HeMiDock.png" width="40" height="40" alt=""> HeMiDock
+# <img src="assets/RustDock.png" width="40" height="40" alt=""> Rust Dock
 
-[![Latest release](https://img.shields.io/github/v/release/Hemal1k/HeMiDock?label=release)](https://github.com/Hemal1k/HeMiDock/releases/latest) [![Downloads](https://img.shields.io/github/downloads/Hemal1k/HeMiDock/total)](https://github.com/Hemal1k/HeMiDock/releases) [![License: MIT](https://img.shields.io/github/license/Hemal1k/HeMiDock)](LICENSE) ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)
+[![Latest release](https://img.shields.io/github/v/release/Hemal1k/RustDock?label=release)](https://github.com/Hemal1k/RustDock/releases/latest) [![Downloads](https://img.shields.io/github/downloads/Hemal1k/RustDock/total)](https://github.com/Hemal1k/RustDock/releases) [![License: MIT](https://img.shields.io/github/license/Hemal1k/RustDock)](LICENSE) ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)
 
-A modern replacement for the Windows taskbar. Your apps sit in a dock next to the notification area, status icons and the clock, and HeMiDock adds its own Start menu, control center, calendar and window manager. Written in Rust: one small, fast program, nothing else to install.
+A modern replacement for the Windows taskbar. Your apps sit in a dock next to the notification area, status icons and the clock, and Rust Dock adds its own Start menu, control center, calendar and window manager. Written in Rust: one small, fast program, nothing else to install.
 
-**[Download](https://github.com/Hemal1k/HeMiDock/releases/latest)** · [Report a problem](https://github.com/Hemal1k/HeMiDock/issues)
+**[Download](https://github.com/Hemal1k/RustDock/releases/latest)** · [Report a problem](https://github.com/Hemal1k/RustDock/issues)
 
-![HeMiDock](.github/screenshot.png)
+![Rust Dock](.github/screenshot.png)
 
 > The downloads are not code-signed, so Windows SmartScreen may warn the first time (More info → Run anyway). Each release has `SHA256SUMS.txt` to check them.
 
@@ -14,9 +14,9 @@ A modern replacement for the Windows taskbar. Your apps sit in a dock next to th
 
 | File | For |
 |---|---|
-| `HeMiDock-Setup.exe` | The installer – just for you (no administrator) or for all users (Program Files), x64 or ARM64. It installs over an earlier HeMiDock and keeps its settings. New versions are found and installed by the app itself. |
-| `HeMiDock-Portable.exe` | Just the program for x64; run it from any folder. The app tells you about a new version; you download it by hand. |
-| `HeMiDock-Portable-arm64.exe` | The same for Windows on ARM. |
+| `RustDock-Setup.exe` | The installer – just for you (no administrator) or for all users (Program Files), x64 or ARM64. It installs over an earlier Rust Dock and keeps its settings. New versions are found and installed by the app itself. |
+| `RustDock-Portable.exe` | Just the program for x64; run it from any folder. The app tells you about a new version; you download it by hand. |
+| `RustDock-Portable-arm64.exe` | The same for Windows on ARM. |
 
 Requirements: Windows 10 2004 or newer / Windows 11, x64 or ARM64. No runtime to install.
 
@@ -32,13 +32,13 @@ Requirements: Windows 10 2004 or newer / Windows 11, x64 or ARM64. No runtime to
 - **Calendar** with the notifications of Windows and the events of Outlook or an internet calendar.
 - **Window manager**: zones, always on top, workspaces, rules for apps.
 - **Keyboard shortcuts** for every action; settings with search and export / import.
-- **English and Czech** – follows the language of Windows, or set it in Settings → General (shared with the other HeMi apps). The installer is in English and Czech too.
+- **English and Czech** – follows the language of Windows, or set it in Settings → General. The installer is in English and Czech too.
 
-Settings are in `%AppData%\HeMi\HeMiDock`.
+Settings are in `%LocalAppData%\RustDock`.
 
 ## Network
 
-HeMiDock connects to the internet only for these:
+Rust Dock connects to the internet only for these:
 
 - **Updates** – the GitHub API (`api.github.com`) for a newer release, when looking for updates is on (or on Check now), and GitHub for the download.
 - **Weather** (off by default) – [Open-Meteo](https://open-meteo.com): the name of the city for the search, then its coordinates for the weather.
@@ -54,17 +54,17 @@ Needs [Rust](https://rustup.rs) (stable, MSVC target) on Windows.
 cargo build --release
 ```
 
-The exe is `build\release\HeMiDock.exe` (`.cargo\config.toml` sets the build folder and puts the C runtime inside the exe, so it
-runs without the Visual C++ Redistributable). Stop a running dock first (`HeMiDock.exe --exit`) – only one runs at a time.
+The exe is `build\release\RustDock.exe` (`.cargo\config.toml` sets the build folder and puts the C runtime inside the exe, so it
+runs without the Visual C++ Redistributable). Stop a running dock first (`RustDock.exe --exit`) – only one runs at a time.
 Such a build is a test build: it keeps its settings in `testdata\config` of the project and leaves the start at sign-in and the
 updates alone. The released program is built with `--features app/production`.
 
 Command line: `--open start|search|control|calendar|settings[:page]`, `--exit`, `--measure` (start times and load into the log).
-Logs are written only in debug mode (Settings → About): `%AppData%\HeMi\HeMiDock\Logs`, one file a day (a new part after 1 MB),
+Logs are written only in debug mode (Settings → About): `%LocalAppData%\RustDock\Logs`, one file a day (a new part after 1 MB),
 kept for a week.
 
 `release.ps1` builds the downloads into `build\dist` (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)): the installer
-(`installer\HeMiDock.iss`) and the portable exe files (x64 and ARM64). A release published on GitHub runs the same script in
+(`installer\RustDock.iss`) and the portable exe files (x64 and ARM64). A release published on GitHub runs the same script in
 `.github\workflows\release.yml` and gets the files attached. The version is in `Cargo.toml`.
 
 ## Project
@@ -84,7 +84,7 @@ Direct2D and DirectWrite.
 
 `notices.ps1` writes `assets\ThirdPartyNotices.txt` (Settings → About → Licenses) from the crates in the exe.
 
-Problems and ideas are welcome in [Issues](https://github.com/Hemal1k/HeMiDock/issues).
+Problems and ideas are welcome in [Issues](https://github.com/Hemal1k/RustDock/issues).
 
 ## License
 

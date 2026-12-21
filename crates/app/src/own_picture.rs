@@ -1,4 +1,4 @@
-//! Own pictures, as HeMiDock's OwnPicture: the Start button in five looks, and an image file or the icon of a program
+//! Own pictures, as Rust Dock's OwnPicture: the Start button in five looks, and an image file or the icon of a program
 //! as its picture. Images are copied into the settings folder (they stay when the original is moved or deleted),
 //! programs and shortcuts are kept by their path (their icon is used).
 
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn programs_stay_images_are_copied() {
-        let folder = std::env::temp_dir().join(format!("hemidockrs-own-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("rustdock-own-{}", std::process::id()));
         let image = folder.join("in").join("logo.png");
         std::fs::create_dir_all(image.parent().unwrap()).unwrap();
         std::fs::write(&image, b"png").unwrap();

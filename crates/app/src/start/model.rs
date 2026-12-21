@@ -140,7 +140,7 @@ pub fn read_own(text: &str) -> HashMap<String, Own> {
         .collect()
 }
 
-/// `startpins-own.json` again; None when nothing is own (the file goes, as in HeMiDock).
+/// `startpins-own.json` again; None when nothing is own (the file goes, as in Rust Dock).
 pub fn write_own(own: &HashMap<String, Own>) -> Option<String> {
     let sorted: std::collections::BTreeMap<&String, &Own> = own.iter().collect();
     let map: serde_json::Map<String, serde_json::Value> = sorted

@@ -48,7 +48,7 @@ impl Palette {
                 text: Color(0xE400_0000),
                 text2: Color(0x9E00_0000),
                 text3: Color(0x7200_0000),
-                // HeMiDock: stronger than WinUI, the highlight was hard to see in the light theme
+                // Rust Dock: stronger than WinUI, the highlight was hard to see in the light theme
                 hover: Color(0x1F00_0000),
                 pressed: Color(0x1400_0000),
                 divider: Color(0x0F00_0000),

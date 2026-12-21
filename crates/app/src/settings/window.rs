@@ -21,7 +21,7 @@ use shell::keys;
 use std::sync::atomic::Ordering;
 use ui::{CARD_RADIUS, CONTROL_RADIUS, ITEM_RADIUS, card_fill, card_stroke};
 
-pub const TITLE: &str = "HeMiDock settings";
+pub const TITLE: &str = "Rust Dock settings";
 
 /// The list of the pages.
 const NAV: f32 = 270.0;
@@ -133,7 +133,7 @@ enum Check {
     UpToDate,
     Failed,
     Found(crate::updater::Release),
-    /// "Downloading HeMiDock 2.0.1…"
+    /// "Downloading Rust Dock 2.0.1…"
     Busy(String),
     /// The installer runs: the dock ends.
     Done,
@@ -325,10 +325,10 @@ impl SettingsWindow {
         match state {
             Check::Idle => (String::new(), "Check now"),
             Check::Checking => (t("Checking…").into(), ""),
-            Check::UpToDate => (t("HeMiDock is up to date.").into(), "Check now"),
+            Check::UpToDate => (t("Rust Dock is up to date.").into(), "Check now"),
             Check::Failed => (t("GitHub could not be reached.").into(), "Check now"),
             Check::Found(r) => (
-                logic::text::t1("HeMiDock {0} is available.", r.version_text()),
+                logic::text::t1("Rust Dock {0} is available.", r.version_text()),
                 if installed { "Install" } else { "Download" },
             ),
             Check::Busy(text) => (text, ""),
@@ -361,7 +361,7 @@ impl SettingsWindow {
             }
             Check::Found(r) => {
                 set(Check::Busy(logic::text::t1(
-                    "Downloading HeMiDock {0}…",
+                    "Downloading Rust Dock {0}…",
                     r.version_text(),
                 )));
                 std::thread::spawn(move || {
@@ -2533,7 +2533,7 @@ fn check_button(gfx: &ui::Gfx, label: &'static str) -> f32 {
     }
 }
 
-/// "Win + Shift + S", as HeMiDock writes a shortcut.
+/// "Win + Shift + S", as Rust Dock writes a shortcut.
 fn combo_name((mods, key): (u32, u32)) -> String {
     use shell::keys::{ALT, CTRL, SHIFT, WIN};
     let mut parts: Vec<String> = [(WIN, "Win"), (CTRL, "Ctrl"), (ALT, "Alt"), (SHIFT, "Shift")]

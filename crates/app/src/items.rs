@@ -1,5 +1,5 @@
 //! Lists of items in groups that the settings show, hide and order: the menu of the Start button, the power items and
-//! the side column of Start. Stored as in HeMiDock: the hidden ids joined by '|', the order as groups "a|b;c|d".
+//! the side column of Start. Stored as in Rust Dock: the hidden ids joined by '|', the order as groups "a|b;c|d".
 
 /// The menu of the Start button (right click, Win + X) without the power items: the tools, more tools, Desktop.
 pub const MENU: [&[&str]; 3] = [

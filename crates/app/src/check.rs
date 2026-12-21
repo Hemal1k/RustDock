@@ -1,4 +1,4 @@
-//! `--check [FILE]`: the checks of the logic that needs no window, as `HeMiDock.exe --check`. The results go into the
+//! `--check [FILE]`: the checks of the logic that needs no window, as `RustDock.exe --check`. The results go into the
 //! file (else check.txt next to the exe); the exit code is the number of failed checks. Nothing of the user is read or
 //! written.
 

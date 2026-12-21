@@ -1,4 +1,4 @@
-//! The files of the dock, in the formats of HeMiDock.
+//! The files of the dock, in the formats of Rust Dock.
 
 mod json;
 mod pins;
@@ -11,13 +11,13 @@ pub use settings::{CALENDAR_NOTES_LEAST, Settings};
 
 use std::path::PathBuf;
 
-/// The folder of the settings: with the feature `production` the one of HeMiDock (`%AppData%\HeMi\HeMiDock\Config`,
-/// `Config`), else the test copy.
+/// The folder of the settings: with the feature `production` the one of Rust Dock (`%LocalAppData%\RustDock\Config`),
+/// else the test copy.
 pub fn data_folder() -> PathBuf {
     if cfg!(feature = "production")
-        && let Some(roaming) = std::env::var_os("APPDATA")
+        && let Some(local) = std::env::var_os("LOCALAPPDATA")
     {
-        return PathBuf::from(roaming).join(r"HeMi\HeMiDock\Config");
+        return PathBuf::from(local).join(r"RustDock\Config");
     }
     test_folder()
 }

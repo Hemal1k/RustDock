@@ -1,7 +1,7 @@
-# Builds the downloads of a HeMiDock release - the same on a PC and in the GitHub workflow (.github/workflows/release.yml):
-#   build\dist\HeMiDock-Setup.exe            the installer (Inno Setup 6): x64, and the ARM64 program on Windows on ARM
-#   build\dist\HeMiDock-Portable.exe         just the program for x64 (one file, no zip around it)
-#   build\dist\HeMiDock-Portable-arm64.exe   the same for Windows on ARM
+# Builds the downloads of a Rust Dock release - the same on a PC and in the GitHub workflow (.github/workflows/release.yml):
+#   build\dist\RustDock-Setup.exe            the installer (Inno Setup 6): x64, and the ARM64 program on Windows on ARM
+#   build\dist\RustDock-Portable.exe         just the program for x64 (one file, no zip around it)
+#   build\dist\RustDock-Portable-arm64.exe   the same for Windows on ARM
 # Needs: Rust (stable, MSVC), Inno Setup 6, and for ARM64 the MSVC ARM64 build tools (on a PC without them ARM64 is
 # left out with a warning; the GitHub workflow always builds both). The version comes from Cargo.toml.
 # The feature app/production makes the released program: its data folder, the start at sign-in and the updates.
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 Set-Location $root
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:Path += ";$env:USERPROFILE\.cargo\bin" }
-$app = 'HeMiDock'
+$app = 'RustDock'
 $build = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $root 'build' }
 
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value

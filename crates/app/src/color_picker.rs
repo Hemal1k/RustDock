@@ -1,4 +1,4 @@
-//! A modern choice of a colour (asked 2026-12-06, instead of the colour dialog of Windows; HeMiDock has the ColorPicker
+//! A modern choice of a colour (asked 2026-12-06, instead of the colour dialog of Windows; Rust Dock has the ColorPicker
 //! of WinUI): a spectrum of hue and saturation, a slider of brightness, the colour and its "#RRGGBB" to type. Enter or
 //! OK confirms, Esc, Cancel or closing the window cancels.
 

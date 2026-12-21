@@ -256,7 +256,7 @@ pub fn clipboard_number() -> u32 {
 
 /// The text of the clipboard for a history: None without one and when the app that copied it keeps it out of
 /// clipboard monitors or the history (passwords). `CanIncludeInClipboardHistory` keeps it out only with the value 0
-/// (HeMiDock skips the text whenever the format is there, even when it allows the history: fixed here, asked
+/// (Rust Dock skips the text whenever the format is there, even when it allows the history: fixed here, asked
 /// 2026-12-06).
 pub fn clipboard_text(hwnd: HWND) -> Option<String> {
     // SAFETY: names of formats; asks only whether they are there.

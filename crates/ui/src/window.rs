@@ -518,9 +518,9 @@ impl Waker {
     }
 }
 
-const CLASS: PCWSTR = w!("HeMiDock");
+const CLASS: PCWSTR = w!("Rust Dock");
 /// The class of the menus: the same with the small shadow of Windows.
-const MENU_CLASS: PCWSTR = w!("HeMiDock.Menu");
+const MENU_CLASS: PCWSTR = w!("RustDock.Menu");
 
 impl Window {
     pub fn new(ui: &Rc<Ui>, title: &str, kind: WindowKind) -> Result<Rc<Window>> {

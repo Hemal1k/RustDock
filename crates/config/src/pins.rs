@@ -38,7 +38,7 @@ impl Pin {
         Some(list.as_array()?.iter().map(read).collect())
     }
 
-    /// The text of the file, exactly as HeMiDock writes it.
+    /// The text of the file, exactly as Rust Dock writes it.
     pub fn write_all(pins: &[Pin]) -> String {
         let mut out = String::from("[");
         for p in pins {
