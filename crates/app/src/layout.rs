@@ -421,6 +421,8 @@ fn lay(
     };
     // between the parts of the row
     const GAP: f32 = 2.0;
+    // parts that sit side by side without the gap
+    const ROW_OF_ICONS: [&str; 3] = ["tray", "usb", "status"];
     // before the notification area: a line with 28 on each side, the place stays without the line
     const DIVIDER: f32 = 57.0;
     let slot = |x: f32| Rect::new(x, 3.0, sizes.slot, sizes.slot);
@@ -446,11 +448,14 @@ fn lay(
     let desktop_after_clock = desktop_shown && ids.windows(2).any(|w| w == ["clock", "desktop"]);
     // the first part has no gap before it
     let mut gap = 0.0;
+    let mut last = "";
     for &id in ids {
         if id == "desktop" && desktop_after_clock && p.clock.is_some() {
             gap = 0.0;
         }
-        let from = x + gap;
+        // the tray icons, the drives and the status signs carry their own room: one even step between all of them
+        let together = ROW_OF_ICONS.contains(&id) && ROW_OF_ICONS.contains(&last);
+        let from = x + if together { 0.0 } else { gap };
         let width = match id {
             // the top bar has the right side of the dock
             id if RIGHT_PARTS.contains(&id) && bar_right => continue,
@@ -550,6 +555,7 @@ fn lay(
         p.parts.push((id, Rect::new(from, 3.0, width, sizes.slot)));
         x = from + width;
         gap = GAP;
+        last = id;
     }
     x
 }

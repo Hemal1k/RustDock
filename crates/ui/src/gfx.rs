@@ -716,6 +716,39 @@ impl<'a> Painter<'a> {
         }
     }
 
+    /// The edge of a closed shape through the points, as one path (round joins, no darker overlaps of a see-through
+    /// colour).
+    pub fn outline_shape(&self, points: &[(f32, f32)], width: f32, c: Color) {
+        let Some(b) = self.brush(c) else { return };
+        let Some(&(x0, y0)) = points.first() else {
+            return;
+        };
+        let at = |(x, y): (f32, f32)| Vector2 { X: x, Y: y };
+        let props = D2D1_STROKE_STYLE_PROPERTIES {
+            lineJoin: D2D1_LINE_JOIN_ROUND,
+            ..Default::default()
+        };
+        // SAFETY: COM calls on live objects; the sink is closed before the geometry is drawn.
+        unsafe {
+            let Ok(factory) = self.ctx.GetFactory() else {
+                return;
+            };
+            let Ok(path) = factory.CreatePathGeometry() else {
+                return;
+            };
+            let Ok(sink) = path.Open() else { return };
+            sink.BeginFigure(at((x0, y0)), D2D1_FIGURE_BEGIN_HOLLOW);
+            let rest: Vec<Vector2> = points[1..].iter().map(|&p| at(p)).collect();
+            sink.AddLines(&rest);
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            if sink.Close().is_err() {
+                return;
+            }
+            let style = factory.CreateStrokeStyle(&props, None).ok();
+            self.ctx.DrawGeometry(&path, &b, width, style.as_ref());
+        }
+    }
+
     /// The inside of a closed shape through the points.
     pub fn fill_shape(&self, points: &[(f32, f32)], c: Color) {
         let Some(b) = self.brush(c) else { return };

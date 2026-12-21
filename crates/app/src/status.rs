@@ -9,6 +9,9 @@ use ui::*;
 const GAP: f32 = 10.0;
 const NEAR: f32 = 5.0;
 const PAD: f32 = 8.0;
+/// Before the first sign along the row: with the 5 of the icon before it (a tray icon, the drives) the same 10 as
+/// between the signs.
+const LEAD: f32 = 5.0;
 const NUMBER: Style = Style::new(Font::Text, 12.0, Align::Start);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -215,7 +218,7 @@ impl Signs {
 
     /// Where each one begins, and its width.
     fn places(&self, gfx: &Gfx) -> Vec<(f32, f32)> {
-        let mut x = PAD;
+        let mut x = LEAD;
         let mut all = vec![];
         for (i, sign) in self.all.iter().enumerate() {
             if i > 0 {

@@ -489,7 +489,7 @@ impl SecondDock {
             });
         }
         if let Some(r) = places.usb {
-            p.glyph(super::usb::GLYPH, r, 15.0, c.text);
+            super::usb::paint_sign(p, r, c.text);
         }
         for (r, text) in [
             (places.monitor, d.monitor_text.borrow().clone()),

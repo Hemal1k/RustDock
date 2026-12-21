@@ -10,9 +10,51 @@ use ui::{MenuItem, Rect};
 use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_TOPMOST, MessageBoxW};
 use windows::core::{HSTRING, Result};
 
-/// The glyph of the button and its width (the glyph of 15 and 8 on each side).
-pub(super) const GLYPH: char = '\u{E88E}';
-const WIDTH: f32 = 31.0;
+/// The size of the sign of the button.
+const SIGN: f32 = 15.0;
+
+/// The sign of the button: the eject sign, its triangle outlined with round corners, its bar full; 15 in the middle of
+/// `r` (16 units).
+pub(super) fn paint_sign(p: &ui::Painter, r: Rect, c: ui::Color) {
+    let (x, y) = (r.x + (r.w - SIGN) / 2.0, r.y + (r.h - SIGN) / 2.0);
+    let k = SIGN / 16.0;
+    let at = |px: f32, py: f32| (x + px * k, y + py * k);
+    let triangle = rounded(&[at(8.0, 2.8), at(13.2, 9.2), at(2.8, 9.2)], k);
+    p.outline_shape(&triangle, (1.25 * k).max(1.0), c);
+    let bar = Rect::new(x + 2.4 * k, y + 11.2 * k, 11.2 * k, 2.4 * k);
+    p.fill(bar, 1.2 * k, c);
+}
+
+/// The corners of a polygon rounded by `r`: the points of one closed path (a quadratic curve stands in for each arc).
+fn rounded(points: &[(f32, f32)], r: f32) -> Vec<(f32, f32)> {
+    let n = points.len();
+    let mut out = vec![];
+    for i in 0..n {
+        let (before, corner, after) = (points[(i + n - 1) % n], points[i], points[(i + 1) % n]);
+        let unit = |to: (f32, f32)| {
+            let (dx, dy) = (to.0 - corner.0, to.1 - corner.1);
+            let l = (dx * dx + dy * dy).sqrt();
+            (dx / l, dy / l)
+        };
+        let (u0, u1) = (unit(before), unit(after));
+        let half = (u0.0 * u1.0 + u0.1 * u1.1).clamp(-1.0, 1.0).acos() / 2.0;
+        let cut = r / half.tan();
+        let a = (corner.0 + u0.0 * cut, corner.1 + u0.1 * cut);
+        let b = (corner.0 + u1.0 * cut, corner.1 + u1.1 * cut);
+        for step in 0..=8 {
+            let t = step as f32 / 8.0;
+            let q = 1.0 - t;
+            out.push((
+                q * q * a.0 + 2.0 * q * t * corner.0 + t * t * b.0,
+                q * q * a.1 + 2.0 * q * t * corner.1 + t * t * b.1,
+            ));
+        }
+    }
+    out
+}
+
+/// The glyph (15) with 5 on each side: the same 10 between it and the icons beside it as between tray icons.
+const WIDTH: f32 = 25.0;
 
 impl Dock {
     /// The width of the button, 0 while it is not shown.
@@ -40,7 +82,7 @@ impl Dock {
             self.fade
                 .hover()
                 .fill(p, Part::Usb, r, CONTROL_RADIUS, colors.hover);
-            p.glyph(GLYPH, r, 15.0, colors.text);
+            paint_sign(p, r, colors.text);
         })
     }
 

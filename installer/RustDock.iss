@@ -87,8 +87,8 @@ Name: "updates"; Description: "{cm:UpdateCheck}"; GroupDescription: "{cm:Updates
 Name: "updatesinstall"; Description: "{cm:UpdateInstall}"; GroupDescription: "{cm:Updates}"; Flags: unchecked
 
 [Icons]
-Name: "{autoprograms}\RustDock"; Filename: "{app}\RustDock.exe"; AppUserModelID: "RustDock"
-Name: "{autodesktop}\RustDock"; Filename: "{app}\RustDock.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Rust Dock"; Filename: "{app}\RustDock.exe"; AppUserModelID: "RustDock"
+Name: "{autodesktop}\Rust Dock"; Filename: "{app}\RustDock.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\RustDock.exe"; Parameters: "--repair"; Flags: runasoriginaluser waituntilterminated runhidden; Check: WasInstalled
