@@ -165,7 +165,7 @@ pub struct Status {
     pub antivirus: Option<security::Antivirus>,
     /// The state of the shield of Windows Security (0 well … 3 no antivirus); the dock fills it in from the tray icon.
     pub shield: Option<u8>,
-    /// A new version of the dock itself ("HeMiDock 2.7.0"); the dock fills it in.
+    /// A new version of the dock itself ("Rust Dock 2.7.0"); the dock fills it in.
     pub app_updates: Vec<String>,
     /// The name of the VPN connection that is up.
     pub vpn: Option<String>,

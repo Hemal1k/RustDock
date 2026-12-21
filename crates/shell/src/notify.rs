@@ -1,6 +1,6 @@
-//! A notification of Windows under the own app id of the test version (`HeMi.HeMiDock`): the
+//! A notification of Windows under the own app id of the test version (`RustDock`): the
 //! balloons of the icons of the notification area become notifications, so their message is not lost (asked
-//! 2026-12-06: HeMiDock takes them and shows nothing).
+//! 2026-12-06: Rust Dock takes them and shows nothing).
 
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
@@ -142,8 +142,8 @@ fn show(id: &str, xml: &str) -> windows::core::Result<()> {
 fn toast_of_dock(title: &str, text: &str, app: &str) -> bool {
     let key = format!(r"Software\Classes\AppUserModelId\{APP_ID}");
     // written once, not with every notification
-    if read_user(&key, "DisplayName").as_deref() != Some("HeMiDock") {
-        write_user(&key, "DisplayName", "HeMiDock");
+    if read_user(&key, "DisplayName").as_deref() != Some("Rust Dock") {
+        write_user(&key, "DisplayName", "Rust Dock");
     }
     show(APP_ID, &xml(title, text, app)).is_ok()
 }

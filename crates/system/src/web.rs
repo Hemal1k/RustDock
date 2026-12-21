@@ -24,7 +24,7 @@ pub fn get_text(address: &str) -> Result<String> {
     Ok(client.GetStringAsync(&uri)?.join()?.to_string())
 }
 
-/// Text from the API of GitHub, which wants a name of the client (`HeMiDock-Updater`) and its kind of
+/// Text from the API of GitHub, which wants a name of the client (`RustDock-Updater`) and its kind of
 /// JSON. Waits for the answer: not on the thread of the windows.
 pub fn get_github(address: &str) -> Result<String> {
     let uri = Uri::CreateUri(&HSTRING::from(address))?;
@@ -32,7 +32,7 @@ pub fn get_github(address: &str) -> Result<String> {
     let headers = client.DefaultRequestHeaders()?;
     headers
         .UserAgent()?
-        .TryParseAdd(&HSTRING::from("HeMiDock-Updater"))?;
+        .TryParseAdd(&HSTRING::from("RustDock-Updater"))?;
     headers
         .Accept()?
         .TryParseAdd(&HSTRING::from("application/vnd.github+json"))?;
@@ -62,7 +62,7 @@ pub fn get_bytes(address: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// The place of a city (latitude, longitude) by the geocoding of Open-Meteo, as the weather of HeMiDock looks it up.
+/// The place of a city (latitude, longitude) by the geocoding of Open-Meteo, as the weather of Rust Dock looks it up.
 pub fn find_place(name: &str, czech: bool) -> Option<(f64, f64)> {
     let name = name.trim();
     if name.chars().count() < 2 {

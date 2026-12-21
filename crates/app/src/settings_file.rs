@@ -1,4 +1,4 @@
-//! The settings file of HeMiDock (Settings → Settings file): an export with the pinned apps of the dock and Start, and
+//! The settings file of Rust Dock (Settings → Settings file): an export with the pinned apps of the dock and Start, and
 //! the import of one. Files of the app the pins use go into the file itself, paths in
 //! the folder of the app and in the user folder are written relative to them (the user name may differ on another PC).
 
@@ -12,7 +12,7 @@ const DOCK_KEY: &str = "PinnedDock";
 const START_KEY: &str = "PinnedStart";
 const START_OWN_KEY: &str = "PinnedStartOwn";
 const FILES_KEY: &str = "PinnedFiles";
-const OWN: &str = "%HEMIDOCK%";
+const OWN: &str = "%RUSTDOCK%";
 const HOME: &str = "%USERPROFILE%";
 const MAX_FILE: u64 = 4 * 1024 * 1024;
 /// Only pictures of an import go into the folder of the app (own icons); never programs, scripts or shortcuts.
@@ -313,7 +313,7 @@ mod tests {
 
     #[test]
     fn pins_go_to_another_pc() {
-        let app = Path::new(r"C:\Users\a\AppData\Local\HeMiDock");
+        let app = Path::new(r"C:\Users\a\AppData\Local\RustDock");
         let here = Places {
             app: Some(app),
             profile: r"C:\Users\a",
@@ -335,7 +335,7 @@ mod tests {
         assert!(has_pins(&v) && v.get("IconSize").is_some());
         assert_eq!(v["PinnedDock"][0]["Path"], r"%USERPROFILE%\Tools\x.exe");
         let there = Places {
-            app: Some(Path::new(r"D:\b\HeMiDock")),
+            app: Some(Path::new(r"D:\b\RustDock")),
             profile: r"D:\b",
         };
         let i = pins_of(&v, &there);
@@ -354,9 +354,9 @@ mod tests {
     #[test]
     fn only_pictures_into_the_folder_of_the_app() {
         let v = json!({ "PinnedFiles": {
-            r"%HEMIDOCK%\Icons\a.png": base64(b"png"),
-            r"%HEMIDOCK%\run.exe": base64(b"MZ"),
-            r"%HEMIDOCK%\..\x.png": base64(b"png"),
+            r"%RUSTDOCK%\Icons\a.png": base64(b"png"),
+            r"%RUSTDOCK%\run.exe": base64(b"MZ"),
+            r"%RUSTDOCK%\..\x.png": base64(b"png"),
             r"C:\Windows\b.png": base64(b"png"),
         }});
         let at = Places {

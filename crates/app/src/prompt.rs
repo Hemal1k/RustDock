@@ -1,4 +1,4 @@
-//! A small window asking for one line of text (a new name …), as HeMiDock's TextPrompt: Enter or OK confirms, Esc,
+//! A small window asking for one line of text (a new name …), as Rust Dock's TextPrompt: Enter or OK confirms, Esc,
 //! Cancel or closing the window cancels.
 
 use crate::control::on_accent;
@@ -13,7 +13,7 @@ use windows::core::Result;
 const TITLE: Style = Style::new(Font::Semibold, 18.0, Align::Start);
 const LABEL: Style = Style::new(Font::Text, 14.0, Align::Start);
 const BUTTON: Style = Style::new(Font::Text, 14.0, Align::Middle);
-/// The size of the window, as in HeMiDock (with its frame).
+/// The size of the window, as in Rust Dock (with its frame).
 const SIZE: (f32, f32) = (440.0, 240.0);
 
 type Answer = Box<dyn FnOnce(String)>;

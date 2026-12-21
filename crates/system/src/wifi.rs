@@ -277,7 +277,7 @@ fn start(adapter: &WiFiAdapter, network: &WiFiAvailableNetwork, p: &Prepared) ->
     })))
 }
 
-/// Begins the connection on the thread of the windows, as HeMiDock does: only then Windows asks for what it still
+/// Begins the connection on the thread of the windows, as Rust Dock does: only then Windows asks for what it still
 /// needs (the sign-in of an enterprise network) in a window of its own; begun from a thread without windows it opened
 /// the Wi-Fi page of Settings instead. Returns at once.
 pub fn begin(p: &Prepared) -> Option<Begun> {
@@ -327,7 +327,7 @@ pub fn finish(p: Prepared, begun: Option<Begun>) -> Outcome {
 }
 
 /// The folders of the profiles with a key for netsh start so (in %TEMP%).
-const TEMP_PREFIX: &str = "HeMiDock-wifi-";
+const TEMP_PREFIX: &str = "RustDock-wifi-";
 
 /// Text for XML.
 fn escape(text: &str) -> String {

@@ -7,5 +7,5 @@ edition.workspace = true
 serde_json.workspace = true
 
 [features]
-# the data folder of HeMiDock, which this build replaces
+# the data folder of Rust Dock, which this build replaces
 production = []

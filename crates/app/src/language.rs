@@ -1,7 +1,7 @@
-//! One language for all HeMi apps: `%AppData%\HeMi\language.txt` holds auto, en or
-//! cs. A language picked in any HeMi app is written there and the running apps switch to it at once, without a restart.
-//! At the start the shared language wins over the own setting. Only the production build writes the file: it is the
-//! real file of all HeMi apps, the test version only reads it.
+//! The language of the texts: `language.txt` beside the settings (`%LocalAppData%\RustDock`) holds auto, en or cs. A
+//! language picked in the settings is written there and every running part of the dock switches to it at once, without
+//! a restart. At the start the file wins over the own setting. Only the production build writes the file, the test
+//! version only reads it.
 
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -16,7 +16,9 @@ thread_local! {
 }
 
 fn file() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join(r"HeMi\language.txt"))
+    config::data_folder()
+        .parent()
+        .map(|d| d.join("language.txt"))
 }
 
 fn modified() -> Option<SystemTime> {
@@ -54,13 +56,13 @@ pub fn start(own: i32) -> i32 {
     language
 }
 
-/// The language was changed in the settings: the texts switch at once and the other HeMi apps follow.
+/// The language was changed in the settings: the texts switch at once.
 pub fn changed(language: i32) {
     logic::text::set_czech(czech(language));
     write(language);
 }
 
-/// Written for the other HeMi apps (the production build only).
+/// Written into the file (the production build only).
 fn write(language: i32) {
     if !logic::brand::PRODUCTION || shared() == Some(language) {
         return;
@@ -78,7 +80,7 @@ fn write(language: i32) {
     SEEN.set(modified());
 }
 
-/// Another HeMi app changed the shared language since the last look (checked once a second): its value.
+/// The file was changed since the last look (checked once a second): its value.
 pub fn poll() -> Option<i32> {
     let now = modified();
     if now.is_none() || now == SEEN.get() {

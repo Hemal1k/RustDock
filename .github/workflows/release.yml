@@ -64,7 +64,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: HeMiDock
+          name: RustDock
           path: build/dist/*
 
       - name: Attach to the release
@@ -73,4 +73,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$env:TAG" build/dist/HeMiDock-Setup.exe build/dist/HeMiDock-Portable.exe build/dist/HeMiDock-Portable-arm64.exe build/dist/SHA256SUMS.txt --clobber --repo "${{ github.repository }}"
+        run: gh release upload "$env:TAG" build/dist/RustDock-Setup.exe build/dist/RustDock-Portable.exe build/dist/RustDock-Portable-arm64.exe build/dist/SHA256SUMS.txt --clobber --repo "${{ github.repository }}"

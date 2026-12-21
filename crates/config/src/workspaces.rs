@@ -43,7 +43,7 @@ pub fn read(text: &str) -> Workspaces {
         .collect()
 }
 
-/// The text of the file, in one line as HeMiDock writes it.
+/// The text of the file, in one line as Rust Dock writes it.
 pub fn write(all: &Workspaces) -> String {
     let mut map = Map::new();
     for (name, places) in all {

@@ -39,17 +39,17 @@ $mitCrates = @($crates | Where-Object { $_.license -match '\bMIT\b' })
 $ownCrates = @($crates | Where-Object { $_.license -notmatch '\bMIT\b' })
 
 $text = @"
-HeMiDock – third party notices
+Rust Dock – third party notices
 
-HeMiDock uses the components below. Their licenses are kept by their authors. The Rust crates are used under the MIT
+Rust Dock uses the components below. Their licenses are kept by their authors. The Rust crates are used under the MIT
 license (the one offered for crates licensed "MIT OR Apache-2.0" or "Unlicense OR MIT"), the others under their own
 license; their copyright notices and the license texts follow the list. The license of ManagedShell, on whose code
-parts of HeMiDock are based, is printed in full at the end of this file.
+parts of Rust Dock are based, is printed in full at the end of this file.
 
 - ManagedShell – the notification area, the windows of apps and the app bar follow its code
   https://github.com/cairoshell/ManagedShell – Apache License 2.0 (notice and full text below)
 
-Rust crates in HeMiDock.exe:
+Rust crates in RustDock.exe:
 
 "@
 foreach ($c in $crates) { $text += "- $($c.name) $($c.version) – $($c.license)`n  $($c.repository)`n" }
@@ -103,12 +103,12 @@ $line
 ManagedShell – NOTICE
 $line
 
-HeMiDock includes code based on ManagedShell
+Rust Dock includes code based on ManagedShell
 https://github.com/cairoshell/ManagedShell
 Copyright (c) the ManagedShell contributors
 Licensed under the Apache License, Version 2.0 (full text below).
 
-HeMiDock carries over the behaviour of parts of ManagedShell (ManagedShell.Interop, ManagedShell.Common,
+Rust Dock carries over the behaviour of parts of ManagedShell (ManagedShell.Interop, ManagedShell.Common,
 ManagedShell.WindowsTray, ManagedShell.WindowsTasks, ManagedShell.UWPInterop, ExplorerHelper and AppBarManager), written
 in Rust: the notification area, the windows of apps and the app bar.
 

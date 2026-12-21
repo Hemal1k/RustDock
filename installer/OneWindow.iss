@@ -1,9 +1,9 @@
-; One window for the whole setup and uninstall, the same in all HeMi installers (included at the end of <App>.iss):
+; One window for the whole setup and uninstall (included at the end of <App>.iss):
 ; - "Only for me / For all users" is a page of the wizard, not the small dialog of Inno Setup. For all users Setup starts
 ;   again with /ALLUSERS (Windows asks for administrator rights) and this one waits for it, then closes.
 ; - Uninstall without the yes / no question of Windows: the uninstaller starts again with /SILENT /ASK, its first page
 ;   asks whether to delete the settings too, then the same window shows the progress. A quiet uninstall keeps them.
-; Needs before the include:  #define SettingsDir "{userappdata}\HeMi\<App>"
+; Needs before the include:  #define SettingsDir "{localappdata}\<App>"
 ; The script of the app asks DeleteWanted in CurUninstallStepChanged (True: delete the settings).
 
 #define OneWindowApp SetupSetting("AppName")

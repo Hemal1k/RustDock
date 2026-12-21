@@ -1,17 +1,17 @@
-// Embeds the icon, the version info and the manifest into the exe . Both builds are named HeMiDock.
+// Embeds the icon, the version info and the manifest into the exe . Both builds are named Rust Dock.
 fn main() {
-    println!("cargo:rerun-if-changed=../../assets/HeMiDock.ico");
+    println!("cargo:rerun-if-changed=../../assets/RustDock.ico");
     println!("cargo:rerun-if-changed=build.rs");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    let name = "HeMiDock";
+    let name = "RustDock";
     let mut res = winresource::WindowsResource::new();
-    res.set_icon("../../assets/HeMiDock.ico")
-        .set("FileDescription", name)
-        .set("ProductName", "HeMiDock")
+    res.set_icon("../../assets/RustDock.ico")
+        .set("FileDescription", "Rust Dock")
+        .set("ProductName", "Rust Dock")
         .set("OriginalFilename", &format!("{name}.exe"))
-        .set("CompanyName", "HeMi")
+        .set("CompanyName", "Rust Dock")
         .set("LegalCopyright", "© Hemalik")
         .set_manifest(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

@@ -1,4 +1,4 @@
-//! The settings in `settings.json`, the same file as HeMiDock has: same keys, order, limits and conversions of older versions.
+//! The settings in `settings.json`, the same file as Rust Dock has: same keys, order, limits and conversions of older versions.
 
 use crate::json;
 use serde_json::{Map, Value};
@@ -125,7 +125,7 @@ macro_rules! settings {
                 false
             }
 
-            /// The text of the file, exactly as HeMiDock writes it.
+            /// The text of the file, exactly as Rust Dock writes it.
             pub fn to_json(&self) -> String {
                 let mut out = String::from("{");
                 $(json::key(&mut out, stringify!($key), 1);
@@ -144,7 +144,7 @@ settings! {
     hover_effect HoverEffect: i32 = 2 in 0..=2,
     /// Windows settings and tools in the results.
     search_windows_settings SearchWindowsSettings: bool = true,
-    /// Settings of HeMiDock itself in the results.
+    /// Settings of Rust Dock itself in the results.
     search_dock_settings SearchDockSettings: bool = true,
     /// Files and folders (Windows Search index) in the results.
     search_files SearchFiles: bool = true,
@@ -177,13 +177,13 @@ settings! {
     search_clipboard SearchClipboard: bool = false,
     /// Own shortcuts of the actions ("id=modifiers:key|…", see Hotkeys; empty = defaults).
     hotkeys Hotkeys: String = "",
-    /// The Win key alone and Ctrl+Esc open the HeMiDock Start menu.
+    /// The Win key alone and Ctrl+Esc open the Rust Dock Start menu.
     key_start KeyStart: bool = true,
     /// Win+S opens the Start menu with the search.
     key_search KeySearch: bool = true,
     /// Win+X opens the menu of the Start button.
     key_power_menu KeyPowerMenu: bool = true,
-    /// Win+A opens the control center of HeMiDock instead of the quick settings of Windows (off by default).
+    /// Win+A opens the control center of Rust Dock instead of the quick settings of Windows (off by default).
     key_control KeyControl: bool = false,
     /// With several monitors a dock on each of them (otherwise only on DockMonitor).
     dock_all_monitors DockAllMonitors: bool = true,

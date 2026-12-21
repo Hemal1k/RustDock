@@ -226,14 +226,14 @@ The network did not respond. Try again.	Síť neodpověděla. Zkuste to znovu.
 The network is no longer available.	Síť už není dostupná.
 Could not connect ({0}).	Nepodařilo se připojit ({0}).
 Could not connect to this network.	K této síti se nepodařilo připojit.
-HeMiDock settings	Nastavení HeMiDocku
+Rust Dock settings	Nastavení Rust Docku
 Open app folder	Otevřít složku aplikace
 Cancel	Zrušit
 Reset to defaults	Obnovit výchozí
 Uninstall	Odinstalovat
 Uninstall {0}	Odinstalovat {0}
 This app and its data will be removed from this PC.	Aplikace a její data budou z tohoto počítače odebrány.
-All settings of HeMiDock go back to how they were after installing. Pinned apps stay.	Všechna nastavení HeMiDocku se vrátí do stavu po instalaci. Připnuté aplikace zůstanou.
+All settings of Rust Dock go back to how they were after installing. Pinned apps stay.	Všechna nastavení Rust Docku se vrátí do stavu po instalaci. Připnuté aplikace zůstanou.
 Reset	Obnovit
 Dock	Dok
 Clock	Hodiny
@@ -410,10 +410,10 @@ Setup guide	Průvodce nastavením
 Skip	Přeskočit
 Finish	Dokončit
 Step {0} of {1}	Krok {0} z {1}
-Welcome to HeMiDock	Vítejte v HeMiDocku
+Welcome to Rust Dock	Vítejte v Rust Docku
 Choose a look	Vyberte vzhled
 Basic options	Základní volby
-What HeMiDock can do	Co HeMiDock umí
+What Rust Dock can do	Co Rust Dock umí
 Your own dock	Vlastní dok
 Custom	Vlastní
 Look in detail	Vzhled podrobně
@@ -433,7 +433,7 @@ Searching for wireless displays…	Hledání bezdrátových displejů…
 Ungroup	Zrušit skupinu
 Remove from group	Odebrat ze skupiny
 Calendars	Kalendáře
-HeMiDock ended unexpectedly several times in a row, so it was not started again. The Windows taskbar is back.	HeMiDock se několikrát po sobě neočekávaně ukončil, proto se znovu nespustil. Hlavní panel Windows je zpět.
+Rust Dock ended unexpectedly several times in a row, so it was not started again. The Windows taskbar is back.	Rust Dock se několikrát po sobě neočekávaně ukončil, proto se znovu nespustil. Hlavní panel Windows je zpět.
 Name in Start (empty = the app's name)	Název ve Startu (prázdné = název aplikace)
 Notification position	Umístění oznámení
 At the clock	U hodin
@@ -628,7 +628,7 @@ Import…	Importovat…
 Import settings	Import nastavení
 Unsuitable file	Nevhodný soubor
 Settings file	Soubor nastavení
-About HeMiDock	O aplikaci
+About Rust Dock	O aplikaci
 Author	Autor
 Version	Verze
 Report a problem	Nahlásit problém
@@ -663,18 +663,18 @@ Check for updates	Hledat aktualizace
 Check now	Zkontrolovat
 Checking…	Hledání…
 GitHub could not be reached.	GitHub není dostupný.
-HeMiDock is up to date.	HeMiDock je aktuální.
-HeMiDock {0} is available.	Je dostupný HeMiDock {0}.
+Rust Dock is up to date.	Rust Dock je aktuální.
+Rust Dock {0} is available.	Je dostupný Rust Dock {0}.
 Install	Nainstalovat
 Download	Stáhnout
 Click: install	Kliknutím nainstalujete
-Install HeMiDock {0}	Nainstalovat HeMiDock {0}
-Download HeMiDock {0}	Stáhnout HeMiDock {0}
+Install Rust Dock {0}	Nainstalovat Rust Dock {0}
+Download Rust Dock {0}	Stáhnout Rust Dock {0}
 What's new	Co je nového
 Skip this version	Tuto verzi přeskočit
-Downloading HeMiDock {0}…	Stahování HeMiDocku {0}…
-Downloading HeMiDock {0} – {1}%	Stahování HeMiDocku {0} – {1} %
-Installing HeMiDock {0}…	Instalace HeMiDocku {0}…
+Downloading Rust Dock {0}…	Stahování Rust Docku {0}…
+Downloading Rust Dock {0} – {1}%	Stahování Rust Docku {0} – {1} %
+Installing Rust Dock {0}…	Instalace Rust Docku {0}…
 Top bar	Horní lišta
 Name of the active app	Název aktivní aplikace
 Automatically hide the top bar	Automaticky skrývat horní lištu
@@ -692,7 +692,7 @@ Desktop	Plocha
 Diagnostics	Diagnostika
 Debug mode	Režim ladění
 Diagnostic data	Diagnostická data
-This file does not contain HeMiDock settings.	Tento soubor neobsahuje nastavení HeMiDocku.
+This file does not contain Rust Dock settings.	Tento soubor neobsahuje nastavení Rust Docku.
 The file also contains pinned apps. They replace your current pins of the dock and Start and will start these programs and paths:	Soubor obsahuje i připnuté aplikace. Nahradí vaše současné připnuté položky v doku a ve Startu a budou spouštět tyto programy a cesty:
 Import with pinned apps	Importovat i s připnutými aplikacemi
 Settings only	Jen nastavení

@@ -50,7 +50,7 @@ pub fn answer(data: &[u8], tray: HWND, auto_hide: bool) -> Option<LRESULT> {
     let state = if auto_hide { ABS_AUTOHIDE } else { 0 };
     match m.message {
         ABM_GETTASKBARPOS => {
-            // where the dock really is (asked 2026-12-06: HeMiDock tells a thin bar at the top of the main monitor);
+            // where the dock really is (asked 2026-12-06: Rust Dock tells a thin bar at the top of the main monitor);
             // that bar only until the dock has told its place
             let mut bar = read_shared(m.shared, m.process)?;
             (bar.edge, bar.rect) = crate::appbar::shown().unwrap_or_else(|| {

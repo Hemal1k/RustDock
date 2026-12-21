@@ -172,7 +172,7 @@ enum Control {
     Toggle(&'static str),
     Choice(&'static str, Vec<String>),
     Slider(&'static str, f64, f64),
-    /// Not in the test version (the start at sign-in is the one of HeMiDock).
+    /// Not in the test version (the start at sign-in is the one of Rust Dock).
     Later,
 }
 
@@ -611,10 +611,10 @@ impl Guide {
     fn paint(&self, p: &Painter, w: f32, h: f32, c: &Palette) {
         let step = self.step.get();
         let title = match step {
-            0 => "Welcome to HeMiDock",
+            0 => "Welcome to Rust Dock",
             1 => "Choose a look",
             2 => "Basic options",
-            _ => "What HeMiDock can do",
+            _ => "What Rust Dock can do",
         };
         p.text(
             t(title),

@@ -5,8 +5,8 @@
 
 use logic::brand::PRODUCTION;
 
-pub const REPO: &str = "Hemal1k/HeMiDock";
-const SETUP_ASSET: &str = "HeMiDock-Setup.exe";
+pub const REPO: &str = "Hemal1k/RustDock";
+const SETUP_ASSET: &str = "RustDock-Setup.exe";
 const SUMS_ASSET: &str = "SHA256SUMS.txt";
 
 /// A release: its version, its name, its page, its installer and the checksums of its files.
@@ -46,7 +46,7 @@ pub fn current() -> [u32; 3] {
     parse_version(env!("CARGO_PKG_VERSION")).unwrap_or_default()
 }
 
-/// A download of the releases of this project only (`https://github.com/Hemal1k/HeMiDock/releases/download/…`); anything
+/// A download of the releases of this project only (`https://github.com/Hemal1k/RustDock/releases/download/…`); anything
 /// else is none – the update then opens the page of the release instead.
 pub fn own_download(url: &str) -> Option<String> {
     let rest = url.strip_prefix("https://")?;
@@ -134,7 +134,7 @@ pub fn installed_for() -> Option<&'static str> {
         RegGetValueW,
     };
     use windows::core::HSTRING;
-    const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\HeMiDock_is1";
+    const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\RustDock_is1";
     let here = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let same = |root: HKEY| {
         let mut buffer = [0u16; 1024];
@@ -167,7 +167,7 @@ pub fn installed_for() -> Option<&'static str> {
     }
 }
 
-/// The checksum of the installer in `SHA256SUMS.txt` ("<hex>  HeMiDock-Setup.exe" or with "*").
+/// The checksum of the installer in `SHA256SUMS.txt` ("<hex>  RustDock-Setup.exe" or with "*").
 pub fn wanted_sum(sums: &str) -> Option<String> {
     sums.lines().find_map(|line| {
         let mut parts = line.split_whitespace();
@@ -193,11 +193,11 @@ pub fn install(release: &Release, busy: &dyn Fn(String)) -> bool {
         shell::programs::open(&release.page, "", false);
         false
     };
-    busy(logic::text::t1("Downloading HeMiDock {0}…", &v));
+    busy(logic::text::t1("Downloading Rust Dock {0}…", &v));
     let Ok(bytes) = system::web::get_bytes(setup) else {
         return fail("download");
     };
-    busy(logic::text::t1("Installing HeMiDock {0}…", &v));
+    busy(logic::text::t1("Installing Rust Dock {0}…", &v));
     let want = system::web::get_text(sums)
         .ok()
         .and_then(|s| wanted_sum(&s));
@@ -207,7 +207,7 @@ pub fn install(release: &Release, busy: &dyn Fn(String)) -> bool {
     }
     // a folder of its own, deleted at the next start (the installer cannot delete itself)
     let folder = std::env::temp_dir().join(format!(
-        "HeMiDock-update-{}-{}",
+        "RustDock-update-{}-{}",
         std::process::id(),
         crate::clock::now().wMilliseconds
     ));
@@ -237,7 +237,7 @@ pub fn delete_old_downloads() {
     for d in dirs.flatten() {
         if d.file_name()
             .to_string_lossy()
-            .starts_with("HeMiDock-update-")
+            .starts_with("RustDock-update-")
         {
             let _ = std::fs::remove_dir_all(d.path());
         }
@@ -253,12 +253,12 @@ mod tests {
         assert_eq!(parse_version("v2.3.2"), Some([2, 3, 2]));
         assert_eq!(parse_version("2.0"), Some([2, 0, 0]));
         assert_eq!(parse_version("x"), None);
-        let json = r#"{"tag_name":"v9.1.0","name":"HeMiDock 9.1","html_url":"https://github.com/Hemal1k/HeMiDock/releases/tag/v9.1.0",
-            "assets":[{"name":"HeMiDock-Setup.exe","browser_download_url":"https://github.com/Hemal1k/HeMiDock/releases/download/v9.1.0/HeMiDock-Setup.exe"},
+        let json = r#"{"tag_name":"v9.1.0","name":"Rust Dock 9.1","html_url":"https://github.com/Hemal1k/RustDock/releases/tag/v9.1.0",
+            "assets":[{"name":"RustDock-Setup.exe","browser_download_url":"https://github.com/Hemal1k/RustDock/releases/download/v9.1.0/RustDock-Setup.exe"},
                       {"name":"SHA256SUMS.txt","browser_download_url":"https://evil.example/SHA256SUMS.txt"}]}"#;
         let r = parse(json).unwrap();
         assert_eq!(r.version, [9, 1, 0]);
-        assert_eq!(r.name, "HeMiDock 9.1");
+        assert_eq!(r.name, "Rust Dock 9.1");
         assert!(r.setup.is_some());
         // only downloads of the own releases
         assert_eq!(r.sums, None);
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn the_checksum_of_the_installer() {
-        let sums = "abc  HeMiDock.zip\nDEF0 *HeMiDock-Setup.exe\n";
+        let sums = "abc  RustDock.zip\nDEF0 *RustDock-Setup.exe\n";
         assert_eq!(wanted_sum(sums).as_deref(), Some("def0"));
         assert_eq!(wanted_sum("abc other.exe"), None);
     }

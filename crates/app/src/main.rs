@@ -1,4 +1,4 @@
-//! HeMiDock: a replacement of the Windows taskbar – the dock, the top bar, Start, the control center, the calendar and
+//! Rust Dock: a replacement of the Windows taskbar – the dock, the top bar, Start, the control center, the calendar and
 //! the window manager.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -44,7 +44,7 @@ use windows::core::{HSTRING, Result};
 
 /// The title of the main window, `--exit` finds it by this.
 const TITLE: &str = logic::brand::NAME;
-const USAGE: &str = "HeMiDock [--config FOLDER] [--monitor X,Y] [--seconds N] [--hide-taskbar] [--tray] [--exit]      [--open start|search|control|calendar|settings[:PAGE]] [--wait-pid PID] [--workspace NAME] [--pin-start FILE] [--startup] [--measure] | --check [FILE]";
+const USAGE: &str = "Rust Dock [--config FOLDER] [--monitor X,Y] [--seconds N] [--hide-taskbar] [--tray] [--exit]      [--open start|search|control|calendar|settings[:PAGE]] [--wait-pid PID] [--workspace NAME] [--pin-start FILE] [--startup] [--measure] | --check [FILE]";
 
 #[derive(Default)]
 struct Options {
@@ -79,7 +79,7 @@ struct Options {
 
 fn options() -> Option<Options> {
     let mut o = Options {
-        config: std::env::var_os("HEMIDOCK_CONFIG").map(PathBuf::from),
+        config: std::env::var_os("RUSTDOCK_CONFIG").map(PathBuf::from),
         ..Default::default()
     };
     let mut args = std::env::args().skip(1);
@@ -202,7 +202,7 @@ pub(crate) fn load(folder: &Path) -> (Settings, Vec<Pin>) {
 }
 
 fn start(o: Options) -> Result<ExitCode> {
-    // only the copy for tests is written to (the production build: the folder of HeMiDock); a folder given is only read
+    // only the copy for tests is written to (the production build: the folder of Rust Dock); a folder given is only read
     let save = o.config.is_none().then(config::data_folder);
     if let Some(f) = &save {
         let _ = std::fs::create_dir_all(f);
@@ -230,7 +230,7 @@ fn start(o: Options) -> Result<ExitCode> {
         }
         let _ = std::fs::write(save.join("settings.json"), settings.to_json());
     }
-    // the shared language of the HeMi apps first, also on the page of the settings
+    // the language file first, also on the page of the settings
     settings.language = language::start(settings.language);
     diag::watch_panics();
     diag::watch_crashes();
@@ -259,7 +259,7 @@ fn start(o: Options) -> Result<ExitCode> {
     }
     shell::notify::forget_icon();
     diag::mark("drawing ready");
-    // HeMiDock has 1.45, 1 and 0.7; here a little slower, as the user wants it
+    // Rust Dock has 1.45, 1 and 0.7; here a little slower, as the user wants it
     ui.set_speed(match settings.animation_speed {
         0 => 1.75,
         1 => 1.2,
@@ -418,7 +418,7 @@ fn main() -> ExitCode {
     } else {
         None
     };
-    // the dock runs: it opens what is asked for, without a switch its settings (as HeMiDock)
+    // the dock runs: it opens what is asked for, without a switch its settings (as Rust Dock)
     let settings = dock::OPEN.len() - 1;
     let what = request.or(o.open).unwrap_or(settings);
     if running && ui::ask_window(TITLE, what) {
@@ -488,7 +488,7 @@ mod tests {
             bluetooth_battery: vec![("Sluchátka".into(), 70)],
             update_restart: true,
             shield: Some(1),
-            app_updates: vec!["HeMiDock 9.0.0".into()],
+            app_updates: vec!["Rust Dock 9.0.0".into()],
             quiet: true,
             ..Default::default()
         };
