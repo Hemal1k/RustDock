@@ -109,9 +109,22 @@ pub fn check() -> Option<Release> {
     }
 }
 
-/// Newer than this program and not skipped by the user (a skipped one counts when asked by the button).
+/// Its installer and checksums are attached: the workflow adds them a few minutes after the release is published.
+pub fn complete(release: &Release) -> bool {
+    release.setup.is_some() && release.sums.is_some()
+}
+
+/// Newer than this program and not skipped by the user (a skipped one counts when asked by the button). An installed
+/// dock waits until the release is complete: offered earlier, the update could only open the page of the release.
 pub fn offered(release: &Release, skipped: &str, quiet: bool) -> bool {
-    release.version > current() && !(quiet && skipped == release.version_text())
+    release.version > current()
+        && !(quiet && skipped == release.version_text())
+        && (complete(release) || installed_for().is_none())
+}
+
+/// Newer, but its files are not attached yet: worth asking again soon.
+pub fn coming(release: &Release) -> bool {
+    release.version > current() && !complete(release) && installed_for().is_some()
 }
 
 /// The time between the automatic checks: the first comes 30 s after the start.
@@ -170,18 +183,24 @@ pub fn wanted_sum(sums: &str) -> Option<String> {
 }
 
 /// Installed: downloads the installer, checks it and runs it quietly; true when it runs (the dock ends then). Otherwise
-/// (portable, or anything failed) the page of the release opens. Waits: not on the thread of the windows.
-pub fn install(release: &Release, busy: &dyn Fn(String)) -> bool {
+/// (portable, or anything failed) the page of the release opens, but only when the user asked: an automatic update
+/// never opens the browser. Waits: not on the thread of the windows.
+pub fn install(release: &Release, busy: &dyn Fn(String), by_user: bool) -> bool {
+    let page = || {
+        if by_user {
+            shell::programs::open(&release.page, "", false);
+        }
+    };
     let (Some(mode), Some(setup), Some(sums)) = (installed_for(), &release.setup, &release.sums)
     else {
-        shell::programs::open(&release.page, "", false);
+        page();
         return false;
     };
     let v = release.version_text();
     let fail = |what: &str| {
         crate::diag::error("Update install", what);
         busy(String::new());
-        shell::programs::open(&release.page, "", false);
+        page();
         false
     };
     busy(logic::text::t1("Downloading Rust Dock {0}…", &v));
@@ -253,6 +272,8 @@ mod tests {
         assert!(r.setup.is_some());
         // only downloads of the own releases
         assert_eq!(r.sums, None);
+        // without its checksums the release is not complete (a test build is not installed: still offered)
+        assert!(!complete(&r));
         assert!(offered(&r, "", true));
         assert!(!offered(&r, "9.1.0", true));
         assert!(offered(&r, "9.1.0", false));

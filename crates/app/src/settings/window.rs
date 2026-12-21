@@ -132,6 +132,8 @@ enum Check {
     Checking,
     UpToDate,
     Failed,
+    /// Newer, but its installer is still being attached to the release.
+    Coming(String),
     Found(crate::updater::Release),
     /// "Downloading Rust Dock 2.0.1…"
     Busy(String),
@@ -327,6 +329,13 @@ impl SettingsWindow {
             Check::Checking => (t("Checking…").into(), ""),
             Check::UpToDate => (t("Rust Dock is up to date.").into(), "Check now"),
             Check::Failed => (t("GitHub could not be reached.").into(), "Check now"),
+            Check::Coming(v) => (
+                logic::text::t1(
+                    "Rust Dock {0} is being prepared, try again in a few minutes.",
+                    v,
+                ),
+                "Check now",
+            ),
             Check::Found(r) => (
                 logic::text::t1("Rust Dock {0} is available.", r.version_text()),
                 if installed { "Install" } else { "Download" },
@@ -349,12 +358,13 @@ impl SettingsWindow {
             waker.wake();
         };
         match state {
-            Check::Idle | Check::UpToDate | Check::Failed => {
+            Check::Idle | Check::UpToDate | Check::Failed | Check::Coming(_) => {
                 set(Check::Checking);
                 std::thread::spawn(move || {
                     set(match crate::updater::check() {
                         None => Check::Failed,
                         Some(r) if crate::updater::offered(&r, "", false) => Check::Found(r),
+                        Some(r) if crate::updater::coming(&r) => Check::Coming(r.version_text()),
                         Some(_) => Check::UpToDate,
                     });
                 });
@@ -370,7 +380,7 @@ impl SettingsWindow {
                             set(Check::Busy(text));
                         }
                     };
-                    let done = crate::updater::install(&r, &busy);
+                    let done = crate::updater::install(&r, &busy, true);
                     set(if done { Check::Done } else { Check::Found(r) });
                 });
             }

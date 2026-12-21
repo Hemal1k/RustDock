@@ -1744,6 +1744,11 @@ impl Dock {
         let came = u.came.lock().unwrap_or_else(PoisonError::into_inner).take();
         let s = self.look().settings.clone();
         if let Some(release) = came {
+            // a release whose files are still being attached is asked for again in 10 minutes
+            if release.as_ref().is_some_and(updater::coming) {
+                u.due
+                    .replace(Some(Instant::now() + Duration::from_secs(600)));
+            }
             let offered = release.filter(|r| updater::offered(r, &s.skipped_update, true));
             u.found.replace(offered.clone());
             self.update_status()?;
@@ -1751,7 +1756,7 @@ impl Dock {
                 && s.install_updates
                 && updater::installed_for().is_some()
             {
-                self.install_own_update(r);
+                self.install_own_update(r, false);
             }
         }
         let now = Instant::now();
@@ -1780,12 +1785,12 @@ impl Dock {
     }
 
     /// Downloads and runs the installer in the background (a portable dock: the page of the release).
-    fn install_own_update(&self, release: updater::Release) {
+    fn install_own_update(&self, release: updater::Release, by_user: bool) {
         let u = &self.own_update;
         let (busy, quit) = (u.busy.clone(), u.quit.clone());
         std::thread::spawn(move || {
             let show = |text: String| *busy.lock().unwrap_or_else(PoisonError::into_inner) = text;
-            if updater::install(&release, &show) {
+            if updater::install(&release, &show, by_user) {
                 quit.store(true, Ordering::Relaxed);
             }
         });
@@ -1823,7 +1828,7 @@ impl Dock {
                 };
                 items.push(MenuItem::new('\u{E896}', text, move || {
                     if let Some(d) = me.as_ref().and_then(Weak::upgrade) {
-                        d.install_own_update(install.clone());
+                        d.install_own_update(install.clone(), true);
                     }
                 }));
                 let me = self.me.get().cloned();

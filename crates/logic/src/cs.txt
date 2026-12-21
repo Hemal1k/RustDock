@@ -659,6 +659,7 @@ Check now	Zkontrolovat
 Checking…	Hledání…
 GitHub could not be reached.	GitHub není dostupný.
 Rust Dock is up to date.	Rust Dock je aktuální.
+Rust Dock {0} is being prepared, try again in a few minutes.	Rust Dock {0} se připravuje, zkuste to za pár minut.
 Rust Dock {0} is available.	Je dostupný Rust Dock {0}.
 Install	Nainstalovat
 Download	Stáhnout
