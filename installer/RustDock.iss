@@ -135,6 +135,16 @@ begin
   Result := Upgrade;
 end;
 
+{ installed before: known at the very start (a quiet update does not always come to PrepareToInstall, and then
+  --repair would not run) }
+<event('InitializeSetup')>
+function FindEarlierInstall: Boolean;
+begin
+  Upgrade := RegKeyExists(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\RustDock_is1')
+    or RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\RustDock_is1');
+  Result := True;
+end;
+
 function DockWasRunning: Boolean;
 begin
   Result := WizardSilent and (WasRunning or (Pos('/UPDATE', Uppercase(GetCmdTail)) > 0));
@@ -207,8 +217,6 @@ var
 begin
   Result := '';
   WasRunning := CheckForMutexes('RustDock_SingleInstance');
-  Upgrade := RegKeyExists(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\RustDock_is1')
-    or RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\RustDock_is1');
   if FileExists(ExpandConstant('{app}\RustDock.exe')) then
   begin
     Exec(ExpandConstant('{app}\RustDock.exe'), '--exit', '', SW_HIDE, ewWaitUntilTerminated, Code);
