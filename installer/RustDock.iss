@@ -92,7 +92,7 @@ Name: "{autodesktop}\Rust Dock"; Filename: "{app}\RustDock.exe"; Tasks: desktopi
 
 [Run]
 Filename: "{app}\RustDock.exe"; Parameters: "--repair"; Flags: runasoriginaluser waituntilterminated runhidden; Check: WasInstalled
-; the start at sign-in as ticked (a shortcut in the folder Startup - as the switch in the settings), for the
+; the start at sign-in as ticked (the Run value of the user - as the switch in the settings), for the
 ; user who started the installer; a quiet installation (an update) leaves it as it is
 Filename: "{app}\RustDock.exe"; Parameters: "--autostart on"; Flags: runasoriginaluser runhidden waituntilterminated; Tasks: autostart; Check: not WizardSilent
 Filename: "{app}\RustDock.exe"; Parameters: "--autostart off"; Flags: runasoriginaluser runhidden waituntilterminated; Tasks: not autostart; Check: not WizardSilent
@@ -140,7 +140,7 @@ begin
   Result := WizardSilent and (WasRunning or (Pos('/UPDATE', Uppercase(GetCmdTail)) > 0));
 end;
 
-{ the start at sign-in is on now: its shortcut in the folder Startup (since 2.2.0; older versions: the Run value) is
+{ the start at sign-in is on now: its Run value (since 3.0.1; 2.2.0-3.0.0: a shortcut in the folder Startup) is
   there and not switched off in Task Manager (the first byte odd) }
 function StartupOn(Approved, Name: String): Boolean;
 var
@@ -154,7 +154,9 @@ end;
 
 function AutostartIsOn: Boolean;
 begin
-  if FileExists(ExpandConstant('{userstartup}\RustDock.lnk')) then
+  if RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Rust Dock') then
+    Result := StartupOn('Run', 'Rust Dock')
+  else if FileExists(ExpandConstant('{userstartup}\RustDock.lnk')) then
     Result := StartupOn('StartupFolder', 'RustDock.lnk')
   else
     Result := False;

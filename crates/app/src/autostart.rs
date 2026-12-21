@@ -4,9 +4,8 @@
 
 use logic::brand::PRODUCTION;
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, REG_DWORD, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_BINARY,
-    RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW,
-    RegSetKeyValueW,
+    HKEY, HKEY_CURRENT_USER, REG_SZ, REG_VALUE_TYPE, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD,
+    RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::core::HSTRING;
 
@@ -104,10 +103,6 @@ fn write_text(key: &str, name: &str, text: &str) {
     write(key, name, REG_SZ, &bytes);
 }
 
-fn write_dword(key: &str, name: &str, value: u32) {
-    write(key, name, REG_DWORD, &value.to_le_bytes());
-}
-
 fn delete_value(key: &str, name: &str) {
     // SAFETY: plain calls with live texts.
     let _ =
@@ -128,15 +123,6 @@ fn exe() -> String {
         .unwrap_or_default()
 }
 
-/// One task per user (tasks of all users share one folder).
-fn task_name() -> String {
-    format!(
-        "Rust Dock ({})",
-        std::env::var("USERNAME").unwrap_or_default()
-    )
-}
-
-/// Switched off in Task Manager → Startup apps: Windows keeps the Run value and marks it (the first byte odd = off).
 /// What was chosen in the installer (Updates: look for them, install them): it writes it to HKCU\Software\RustDock
 /// instead of starting the app; taken into the settings once and removed. True when
 /// something was taken.
@@ -159,48 +145,46 @@ pub fn take_setup_choice(check: &mut bool, install: &mut bool) -> bool {
     took
 }
 
-/// Switched off in Task Manager → Startup apps: Windows marks the shortcut (or the Run value of older versions) – the
-/// first byte odd = off.
+/// Switched off in Task Manager → Startup apps: Windows keeps the Run value and marks it (the first byte odd = off).
 pub fn disabled_by_user() -> bool {
-    first_byte(APPROVED_FOLDER, LINK).is_some_and(|b| b & 1 == 1)
-        || first_byte(APPROVED_KEY, VALUE_NAME).is_some_and(|b| b & 1 == 1)
+    first_byte(APPROVED_KEY, VALUE_NAME).is_some_and(|b| b & 1 == 1)
 }
 
-/// The shortcut in the folder Startup that starts the dock at sign-in.
-fn link_path() -> Option<String> {
-    shell::catalog::startup_folder().map(|f| f.join(LINK).to_string_lossy().into_owned())
+/// The Run value: the program and `--startup`, as Steam writes `"steam.exe" -silent`.
+fn command(exe: &str) -> String {
+    format!("\"{exe}\" {STARTUP_ARG}")
 }
 
-/// On: the shortcut is there and the start is not switched off in Task Manager.
+/// On: the Run value is there and the start is not switched off in Task Manager.
 pub fn is_on() -> bool {
-    PRODUCTION
-        && !disabled_by_user()
-        && link_path().is_some_and(|l| std::path::Path::new(&l).exists())
+    PRODUCTION && !disabled_by_user() && read_text(RUN_KEY, VALUE_NAME).is_some()
 }
 
-/// The start at sign-in is a shortcut in the folder Startup, as for any app: no Run value, no task, nothing changed in
-/// the settings of Windows. Older versions wrote a Run value, a task at sign-in and "no delay" for the startup apps;
-/// Microsoft Defender took that together with the keyboard hook for malware (the user, 2026-12-10).
-fn write_startup_link(exe: &str) {
-    let Some(link) = link_path() else { return };
-    com();
-    if let Err(e) = shell::programs::write_link(&link, exe, STARTUP_ARG) {
-        crate::diag::error("Autostart", &e.to_string());
+/// The start at sign-in is the Run value of the user (HKCU\...\Run), as Steam and most apps do it; written only when
+/// it differs. Versions 2.2.0–3.0.0 used a shortcut in the folder Startup instead (the user went back to the Run value,
+/// 2026-12-21); no task at sign-in and no change of the delay of the startup apps any more.
+fn write_run(exe: &str) {
+    let command = command(exe);
+    if read_text(RUN_KEY, VALUE_NAME).as_deref() != Some(command.as_str()) {
+        write_text(RUN_KEY, VALUE_NAME, &command);
     }
 }
 
-fn com() {
-    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
-    // SAFETY: a plain call; COM may be there already on this thread.
-    let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+/// The shortcut in the folder Startup of versions 2.2.0–3.0.0.
+fn link_path() -> Option<std::path::PathBuf> {
+    shell::catalog::startup_folder().map(|f| f.join(LINK))
 }
 
-/// What older versions wrote goes: the Run values, the task, and the delay of the startup apps gets its value back.
-fn remove_old() {
-    delete_value(RUN_KEY, VALUE_NAME);
-    delete_value(APPROVED_KEY, VALUE_NAME);
-    delete_task();
-    restore_startup_delay();
+/// Takes the shortcut of 2.2.0–3.0.0 away; true when it was there and not switched off in Task Manager.
+fn remove_link() -> bool {
+    let Some(link) = link_path().filter(|l| l.exists()) else {
+        delete_value(APPROVED_FOLDER, LINK);
+        return false;
+    };
+    let off = first_byte(APPROVED_FOLDER, LINK).is_some_and(|b| b & 1 == 1);
+    let _ = std::fs::remove_file(link);
+    delete_value(APPROVED_FOLDER, LINK);
+    !off
 }
 
 /// Switched on or off in the settings (or by the installer).
@@ -209,76 +193,31 @@ pub fn set(on: bool) {
         return;
     }
     // switched here: a switch-off of Task Manager is gone too
-    delete_value(APPROVED_FOLDER, LINK);
-    if read_text(RUN_KEY, VALUE_NAME).is_some() {
-        remove_old();
-    }
+    delete_value(APPROVED_KEY, VALUE_NAME);
+    remove_link();
     if on {
-        write_startup_link(&exe());
-    } else if let Some(link) = link_path() {
-        let _ = std::fs::remove_file(link);
+        write_run(&exe());
+    } else {
+        delete_value(RUN_KEY, VALUE_NAME);
     }
 }
 
-/// At every start: the start at sign-in of an older version becomes the shortcut (switched off in Task Manager stays
-/// off), and the shortcut points to this program.
+/// At every start: the shortcut of 2.2.0–3.0.0 becomes the Run value (switched off in Task Manager stays off), and the
+/// Run value points to this program.
 pub fn take_over() {
     if !PRODUCTION {
         return;
     }
     let exe = exe();
-    let old = read_text(RUN_KEY, VALUE_NAME);
-    if old.is_some() {
-        let off = first_byte(APPROVED_KEY, VALUE_NAME).is_some_and(|b| b & 1 == 1);
-        remove_old();
-        if !off {
-            write_startup_link(&exe);
+    if link_path().is_some_and(|l| l.exists()) {
+        if remove_link() {
+            write_run(&exe);
         }
         return;
     }
-    let Some(link) = link_path() else { return };
-    if !std::path::Path::new(&link).exists() {
-        return;
+    if read_text(RUN_KEY, VALUE_NAME).is_some() {
+        write_run(&exe);
     }
-    com();
-    let target = shell::programs::link(&link).target;
-    if !target.is_some_and(|t| t.eq_ignore_ascii_case(&exe)) {
-        write_startup_link(&exe);
-    }
-}
-
-/// `schtasks.exe` without a window; true when it ended well.
-fn schtasks(args: &[&str]) -> bool {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new("schtasks.exe")
-        .args(args)
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .is_ok_and(|o| o.status.success())
-}
-
-/// The task at sign-in of older versions (there may be none).
-fn delete_task() {
-    let _ = schtasks(&["/Delete", "/TN", &task_name(), "/F"]);
-}
-
-/// Older versions switched off the delay of the startup apps of Windows and kept the value there before
-/// (`HKCU\Software\RustDock\PrevStartupDelay`, -1: none): it is put back once.
-fn restore_startup_delay() {
-    const SERIALIZE: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize";
-    const OWN: &str = r"Software\RustDock";
-    const VALUE: &str = "StartupDelayInMSec";
-    const PREV: &str = "PrevStartupDelay";
-    let Some(before) = read_dword(OWN, PREV) else {
-        return;
-    };
-    if before == u32::MAX {
-        delete_value(SERIALIZE, VALUE);
-    } else {
-        write_dword(SERIALIZE, VALUE, before);
-    }
-    delete_value(OWN, PREV);
 }
 
 // ───────────────────────── "Pin to Start" of Explorer ─────────────────────────

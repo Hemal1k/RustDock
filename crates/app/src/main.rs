@@ -376,6 +376,7 @@ fn main() -> ExitCode {
         logic::text::set_czech(language::czech(
             language::shared().unwrap_or(settings.language),
         ));
+        autostart::take_over();
         if autostart::is_on() {
             autostart::set(true);
         }
