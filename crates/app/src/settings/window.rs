@@ -118,6 +118,11 @@ struct View {
     height: f32,
 }
 
+/// A scroll the page allows: not above its start and not past its end (`h`: height of the window).
+fn scroll_within(to: f32, content: f32, h: f32) -> f32 {
+    to.clamp(0.0, (content + 24.0 - (h - TOP)).max(0.0))
+}
+
 type Change = Box<dyn Fn(&dyn Fn(&mut Settings))>;
 /// The places found for a text of the city: the text, the names.
 type Cities = std::sync::Arc<std::sync::Mutex<Option<(String, Vec<String>)>>>;
@@ -879,10 +884,7 @@ impl SettingsWindow {
         });
         let view = self.view(p.gfx, w);
         let area = Rect::new(NAV, TOP, w - NAV, h - TOP);
-        let scroll = self
-            .scroll
-            .get()
-            .clamp(0.0, (view.height + 24.0 - area.h).max(0.0));
+        let scroll = scroll_within(self.scroll.get(), view.height, h);
         p.clip(area, |p| {
             p.at(0.0, TOP - scroll, |p| self.paint_page(p, &view, &pages, c));
         });
@@ -1340,7 +1342,7 @@ impl SettingsWindow {
         }
         let (w, _) = self.window.client_size();
         let view = self.view(self.window.ui().gfx(), w);
-        let y = y - TOP + self.scroll.get();
+        let y = y - TOP + self.scrolled(&view);
         if let Some(n) = view.found.iter().position(|(r, _)| r.contains(x, y)) {
             return Some(Spot::Found(n));
         }
@@ -1491,7 +1493,7 @@ impl SettingsWindow {
         let view = self.view(self.window.ui().gfx(), w);
         if let Some(placed) = view.rows.iter().find(|p| p.item == i) {
             let r = part(placed.control);
-            let on_screen = Rect::new(r.x, r.y + TOP - self.scroll.get(), r.w, r.h);
+            let on_screen = Rect::new(r.x, r.y + TOP - self.scrolled(&view), r.w, r.h);
             let screen = self.window.to_screen(on_screen);
             let at = POINT {
                 x: (screen.left + screen.right) / 2,
@@ -1740,7 +1742,7 @@ impl SettingsWindow {
                 let view = self.view(self.window.ui().gfx(), w);
                 if let Some(placed) = view.rows.iter().find(|p| p.item == i) {
                     let r = placed.control;
-                    let on_screen = Rect::new(r.x, r.y + TOP - self.scroll.get(), r.w, r.h);
+                    let on_screen = Rect::new(r.x, r.y + TOP - self.scrolled(&view), r.w, r.h);
                     let screen = self.window.to_screen(on_screen);
                     let at = POINT {
                         x: (screen.left + screen.right) / 2,
@@ -1907,12 +1909,18 @@ impl SettingsWindow {
         crate::control::quick_order(&self.settings.borrow(), tiles, mobile).len()
     }
 
+    /// The scroll as the page is drawn: the page can get shorter (a smaller section, a bigger window) after it was set.
+    fn scrolled(&self, view: &View) -> f32 {
+        scroll_within(self.scroll.get(), view.height, self.window.client_size().1)
+    }
+
     /// Scrolls a row of the page into the middle third of the window.
     fn show_row(&self, i: usize) {
         let (w, h) = self.window.client_size();
         let view = self.view(self.window.ui().gfx(), w);
         if let Some(placed) = view.rows.iter().find(|p| p.item == i) {
-            self.scroll.set((placed.card.y - (h - TOP) * 0.3).max(0.0));
+            let to = placed.card.y - (h - TOP) * 0.3;
+            self.scroll.set(scroll_within(to, view.height, h));
             // it lights up for a moment, so it is seen at once on its page
             self.flashed.set(Some(i));
             self.window.timer(FLASH_TIMER, 1600);
@@ -2167,8 +2175,7 @@ impl SettingsWindow {
             Event::Wheel(notches) => {
                 let (w, h) = self.window.client_size();
                 let view = self.view(self.window.ui().gfx(), w);
-                let most = (view.height + 24.0 - (h - TOP)).max(0.0);
-                let to = (self.scroll.get() - notches * 60.0).clamp(0.0, most);
+                let to = scroll_within(self.scrolled(&view) - notches * 60.0, view.height, h);
                 if to != self.scroll.get() {
                     self.scroll.set(to);
                     self.redraw()?;
@@ -2708,6 +2715,16 @@ mod tests {
         assert_eq!(super::time_of("7:5").as_deref(), Some("07:05"));
         assert_eq!(super::time_of("24:00"), None);
         assert_eq!(super::time_of("x"), None);
+    }
+
+    #[test]
+    fn scroll_stays_on_the_page() {
+        // a row found near the end of the page: no further than the page goes, or the clicks miss what is drawn
+        assert_eq!(super::scroll_within(900.0, 1000.0, 672.0), 424.0);
+        assert_eq!(super::scroll_within(200.0, 1000.0, 672.0), 200.0);
+        assert_eq!(super::scroll_within(-50.0, 1000.0, 672.0), 0.0);
+        // a page shorter than the window does not scroll
+        assert_eq!(super::scroll_within(80.0, 300.0, 672.0), 0.0);
     }
 
     #[test]

@@ -342,6 +342,11 @@ pub struct Guide {
     logo: Option<ui::Pixels>,
 }
 
+/// A scroll the step allows: not above its start and not past its end (`h`: height of the window).
+fn scroll_within(to: f32, content: f32, h: f32) -> f32 {
+    to.clamp(0.0, (content + 16.0 - (h - TOP - BAR)).max(0.0))
+}
+
 impl Guide {
     pub fn new(ui: &Rc<Ui>) -> Result<Rc<Guide>> {
         let window = Window::new(ui, t("Setup guide"), WindowKind::Normal)?;
@@ -626,10 +631,7 @@ impl Guide {
         let area = Rect::new(0.0, TOP, w, h - TOP - BAR);
         let width = w - 2.0 * EDGE;
         let (pieces, total) = self.layout(p.gfx, width);
-        let scroll = self
-            .scroll
-            .get()
-            .clamp(0.0, (total + 16.0 - area.h).max(0.0));
+        let scroll = scroll_within(self.scroll.get(), total, h);
         p.clip(area, |p| {
             p.at(EDGE, TOP - scroll, |p| {
                 for (r, piece) in &pieces {
@@ -840,8 +842,9 @@ impl Guide {
         if y < TOP || y > h - BAR {
             return None;
         }
-        let (pieces, _) = self.layout(gfx, w - 2.0 * EDGE);
-        let (cx, cy) = (x - EDGE, y - TOP + self.scroll.get());
+        let (pieces, total) = self.layout(gfx, w - 2.0 * EDGE);
+        let scroll = scroll_within(self.scroll.get(), total, h);
+        let (cx, cy) = (x - EDGE, y - TOP + scroll);
         let rows = self.rows.borrow();
         pieces.iter().find_map(|(r, piece)| match *piece {
             Piece::Look(n) if r.contains(cx, cy) => Some(Spot::Look(n)),
@@ -858,15 +861,16 @@ impl Guide {
 
     /// The place of an option's control on the window, for its menu and its slider.
     fn control_on_window(&self, n: usize) -> Option<(Rect, Control)> {
-        let (w, _) = self.window.client_size();
-        let (pieces, _) = self.layout(self.window.ui().gfx(), w - 2.0 * EDGE);
+        let (w, h) = self.window.client_size();
+        let (pieces, total) = self.layout(self.window.ui().gfx(), w - 2.0 * EDGE);
+        let scroll = scroll_within(self.scroll.get(), total, h);
         let r = pieces.iter().find(|(_, p)| *p == Piece::Opt(n))?.0;
         let rows = self.rows.borrow();
         let Some(OptRow::Opt(o)) = rows.get(n) else {
             return None;
         };
         let c = Self::control_rect(&o.control, r);
-        let at = Rect::new(c.x + EDGE, c.y + TOP - self.scroll.get(), c.w, c.h);
+        let at = Rect::new(c.x + EDGE, c.y + TOP - scroll, c.w, c.h);
         Some((at, o.control.clone()))
     }
 
@@ -973,9 +977,8 @@ impl Guide {
             Event::Wheel(w) => {
                 let (ww, h) = self.window.client_size();
                 let (_, total) = self.layout(self.window.ui().gfx(), ww - 2.0 * EDGE);
-                let most = (total + 16.0 - (h - TOP - BAR)).max(0.0);
-                self.scroll
-                    .set((self.scroll.get() - w * 100.0).clamp(0.0, most));
+                let now = scroll_within(self.scroll.get(), total, h);
+                self.scroll.set(scroll_within(now - w * 100.0, total, h));
             }
             _ => return Ok(()),
         }
