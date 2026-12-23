@@ -172,8 +172,6 @@ enum Control {
     Toggle(&'static str),
     Choice(&'static str, Vec<String>),
     Slider(&'static str, f64, f64),
-    /// Not in the test version (the start at sign-in is the one of Rust Dock).
-    Later,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -205,14 +203,7 @@ fn options(battery: bool, zone_names: &[String]) -> Vec<OptRow> {
     let mut layouts = names(&logic::zones::NAMES);
     layouts.extend(zone_names.iter().cloned());
     vec![
-        opt(
-            "Start at sign-in",
-            if logic::brand::PRODUCTION {
-                Control::Toggle("StartAtSignIn")
-            } else {
-                Control::Later
-            },
-        ),
+        opt("Start at sign-in", Control::Toggle("StartAtSignIn")),
         choice("App theme", "ThemeMode", &["Automatic", "Light", "Dark"]),
         choice("Color palette", "AccentMode", &["Automatic", "Custom"]),
         choice("Transparency", "GlassMode", &["Automatic", "On", "Off"]),
@@ -445,7 +436,7 @@ impl Guide {
     }
 
     fn value(&self, key: &str) -> f64 {
-        pages::value(&self.settings.borrow(), key, system::theme::windows_light())
+        pages::value(&self.settings.borrow(), key)
     }
 
     /// Closed by Skip, Finish or its frame: the guide is done.
@@ -581,7 +572,6 @@ impl Guide {
         let (w, h) = match control {
             Control::Toggle(_) => (40.0, 20.0),
             Control::Choice(..) | Control::Slider(..) => (210.0, 32.0),
-            Control::Later => (210.0, 20.0),
         };
         Rect::new(right - w, r.y + (r.h - h) / 2.0, w, h)
     }
@@ -796,10 +786,6 @@ impl Guide {
                         let level = ((self.value(key) - low) / (high - low)) as f32;
                         paint_slider(p, control, level, c);
                     }
-                    Control::Later => {
-                        let style = Style::new(Font::Text, 13.0, Align::End);
-                        p.text(t("Not available yet"), control, style, c.text2);
-                    }
                 }
             }
             Piece::Tour(n) => {
@@ -849,7 +835,7 @@ impl Guide {
         pieces.iter().find_map(|(r, piece)| match *piece {
             Piece::Look(n) if r.contains(cx, cy) => Some(Spot::Look(n)),
             Piece::Opt(n) => match rows.get(n) {
-                Some(OptRow::Opt(o)) if o.control != Control::Later => {
+                Some(OptRow::Opt(o)) => {
                     let control = Self::control_rect(&o.control, *r);
                     control.inset(-4.0).contains(cx, cy).then_some(Spot::Opt(n))
                 }
@@ -1125,7 +1111,6 @@ mod tests {
             let OptRow::Opt(o) = row else { continue };
             let key = match o.control {
                 Control::Toggle(k) | Control::Choice(k, _) | Control::Slider(k, ..) => k,
-                Control::Later => continue,
             };
             assert!(
                 pages::VIRTUAL.contains(&key) || s.get(key).is_some(),

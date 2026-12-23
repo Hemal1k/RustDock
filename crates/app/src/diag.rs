@@ -176,10 +176,10 @@ fn with_state(work: impl FnOnce(&mut State)) {
 }
 
 /// At the start and after every change of the settings: debug mode on or off, the logs in the `Logs` folder of the
-/// test copy (None: nothing is written); the production build: `Logs` beside `Config`.
+/// test copy (None: nothing is written); the released build: `Logs` beside `Config`.
 pub fn apply(on: bool, folder: Option<&std::path::Path>) {
     let logs = folder.map(|f| match f.parent() {
-        Some(data) if logic::brand::PRODUCTION => data.join("Logs"),
+        Some(data) if logic::brand::STORE => data.join("Logs"),
         _ => f.join("Logs"),
     });
     {

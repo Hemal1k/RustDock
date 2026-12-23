@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The package of the Microsoft Store version; build.ps1 fills in {VERSION}. The identity is the one that Partner
+     Center assigned to the product "Rust Dock". -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
+  xmlns:desktop9="http://schemas.microsoft.com/appx/manifest/desktop/windows10/9"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 uap7 desktop desktop4 desktop5 desktop9 com rescap">
+
+  <Identity
+    Name="Hemalik.RustDock"
+    Publisher="CN=33560DB3-FBA0-4314-8ACB-85FBA5D8D00A"
+    Version="{VERSION}"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Rust Dock</DisplayName>
+    <PublisherDisplayName>Hemalik</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <!-- Windows 11 -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="cs-cz" />
+  </Resources>
+
+  <Applications>
+    <Application Id="RustDock" Executable="RustDock.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="Rust Dock"
+        Description="A dock and top bar in place of the Windows taskbar"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile
+          Wide310x150Logo="Assets\Wide310x150Logo.png"
+          Square71x71Logo="Assets\Square71x71Logo.png"
+          Square310x310Logo="Assets\Square310x310Logo.png" />
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- the start at sign-in; crates/app/src/autostart.rs switches it by this id -->
+        <desktop:Extension Category="windows.startupTask" Executable="RustDock.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="RustDockStartup" Enabled="true" DisplayName="Rust Dock" />
+        </desktop:Extension>
+
+        <!-- "Pin to Rust Dock Start" in both context menus of Explorer: crates/menu -->
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:SurrogateServer DisplayName="Rust Dock menu">
+              <com:Class Id="994631bb-7867-4a8e-a3cb-93472fbb83c6" Path="RustDockMenu.dll" ThreadingModel="STA" />
+              <com:Class Id="2d38da0c-0344-4154-bc65-020039076f4c" Path="RustDockMenu.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
+          </com:ComServer>
+        </com:Extension>
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop4:ItemType Type="*">
+              <desktop4:Verb Id="RustDockPinFile" Clsid="994631bb-7867-4a8e-a3cb-93472fbb83c6" />
+            </desktop4:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="RustDockPinFolder" Clsid="994631bb-7867-4a8e-a3cb-93472fbb83c6" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
+        <!-- the classic menu ("Show more options") -->
+        <desktop9:Extension Category="windows.fileExplorerClassicContextMenuHandler">
+          <desktop9:FileExplorerClassicContextMenuHandler>
+            <desktop9:ExtensionHandler Type="*" Clsid="2d38da0c-0344-4154-bc65-020039076f4c" />
+            <desktop9:ExtensionHandler Type="Directory" Clsid="2d38da0c-0344-4154-bc65-020039076f4c" />
+          </desktop9:FileExplorerClassicContextMenuHandler>
+        </desktop9:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <uap3:Capability Name="userNotificationListener" />
+    <uap7:Capability Name="globalMediaControl" />
+    <rescap:Capability Name="runFullTrust" />
+    <!-- the weather without a city; asked for only when the weather is turned on -->
+    <DeviceCapability Name="location" />
+    <DeviceCapability Name="wiFiControl" />
+    <DeviceCapability Name="radios" />
+    <DeviceCapability Name="bluetooth" />
+  </Capabilities>
+</Package>

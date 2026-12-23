@@ -154,7 +154,7 @@ impl Page {
     fn title(&self) -> &'static str {
         match self.kind {
             Kind::Monitors => "Monitors",
-            Kind::Awake => "Sleep and shutdown",
+            Kind::Awake => "Sleep & shutdown",
             Kind::Cast => "Cast",
         }
     }

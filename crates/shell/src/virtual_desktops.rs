@@ -193,21 +193,8 @@ pub fn watch(changed: impl Fn() + Send + 'static) {
         let mut key = HKEY::default();
         // SAFETY: an own key, closed when the loop ends.
         unsafe {
-            let flags = REG_OPTION_NON_VOLATILE;
             let access = KEY_NOTIFY | KEY_READ;
-            if RegCreateKeyExW(
-                HKEY_CURRENT_USER,
-                KEY,
-                None,
-                None,
-                flags,
-                access,
-                None,
-                &mut key,
-                None,
-            )
-            .is_err()
-            {
+            if RegOpenKeyExW(HKEY_CURRENT_USER, KEY, None, access, &mut key).is_err() {
                 return;
             }
             // names, values

@@ -61,7 +61,7 @@ pub const DEFS: &[Def] = &[
     setting("Proxy", "proxy server", r"ms-settings:network-proxy"),
     setting("Personalization", "theme appearance", r"ms-settings:personalization"),
     setting("Background", "wallpaper desktop picture", r"ms-settings:personalization-background"),
-    setting("Colors", "accent dark mode light mode transparency", r"ms-settings:personalization-colors"),
+    setting("Colors", "accent dark mode light mode theme transparency tmavy rezim svetly rezim motiv", r"ms-settings:personalization-colors"),
     setting("Themes", "theme", r"ms-settings:themes"),
     setting("Lock screen", "lock screen picture", r"ms-settings:lockscreen"),
     setting("Taskbar", "taskbar settings", r"ms-settings:taskbar"),

@@ -26,9 +26,7 @@ mod settings_file;
 mod spotlight;
 mod start;
 mod status;
-mod theme_schedule;
 mod tray;
-mod updater;
 mod weather;
 mod zone_editor;
 
@@ -69,12 +67,6 @@ struct Options {
     startup: bool,
     /// Opens and closes the pop-ups in rounds, the memory goes into the log.
     cycle: bool,
-    /// The installer: the start at sign-in and "Pin to Start" of Explorer point to this program (production build).
-    repair: bool,
-    /// The installer: the start at sign-in switched on or off, as ticked there (production build).
-    autostart: Option<bool>,
-    /// The uninstaller: the dock ends, the start at sign-in and the verb of Explorer go; the settings stay.
-    uninstall: bool,
 }
 
 fn options() -> Option<Options> {
@@ -87,15 +79,6 @@ fn options() -> Option<Options> {
         match a.as_str() {
             "--config" => o.config = Some(args.next()?.into()),
             "--exit" => o.exit = true,
-            "--repair" => o.repair = true,
-            "--autostart" => {
-                o.autostart = Some(match args.next()?.as_str() {
-                    "on" => true,
-                    "off" => false,
-                    _ => return None,
-                })
-            }
-            "--uninstall" => o.uninstall = true,
             "--open" => o.open = Some(open_arg(args.next().as_deref().unwrap_or("settings"))?),
             // the older forms
             "--search" => o.open = Some(open_arg("search")?),
@@ -110,12 +93,10 @@ fn options() -> Option<Options> {
             "--workspace" => o.workspace = Some(args.next()?),
             "--pin-start" => o.pin_start = Some(args.next()?),
             "--startup" => o.startup = true,
-            // started by the installer after an update: like the start at sign-in, nothing when a dock runs already
-            "--after-update" => o.startup = true,
             // tests only: never in a released build
-            #[cfg(not(feature = "production"))]
+            #[cfg(not(feature = "store"))]
             "--cycle" => o.cycle = true,
-            #[cfg(not(feature = "production"))]
+            #[cfg(not(feature = "store"))]
             "--simulate" => system::simulate(&args.next()?),
             "--measure" | "--timing" => {}
             // started again by the dock itself because its glass did not come (`Dock::check_glass`): not again
@@ -173,7 +154,7 @@ fn wait_for(pid: u32) {
 }
 
 /// At sign-in the dock needs the taskbar of Explorer (it hides it and takes its tray icons): waits until it is there,
-/// at most 30 s. It no longer waits for the desktop to settle (15 s until 2.2.1, for the glass): a dock whose glass
+/// at most 30 s. It no longer waits for the desktop to settle (15 s before, for the glass): a dock whose glass
 /// stayed a plain colour starts once again by itself (`Dock::check_glass`), and the start at sign-in is slow enough.
 fn wait_for_desktop() {
     use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
@@ -202,23 +183,13 @@ pub(crate) fn load(folder: &Path) -> (Settings, Vec<Pin>) {
 }
 
 fn start(o: Options) -> Result<ExitCode> {
-    // only the copy for tests is written to (the production build: the folder of Rust Dock); a folder given is only read
+    // only the copy for tests is written to (the released build: the real folder); a folder given is only read
     let save = o.config.is_none().then(config::data_folder);
     if let Some(f) = &save {
         let _ = std::fs::create_dir_all(f);
-        // the backups of the settings are gone (the user's wish, 2026-12-08: only import and export): the folder of
-        // the versions before goes
-        let _ = std::fs::remove_dir_all(f.parent().unwrap_or(f).join("Backup"));
-        let _ = std::fs::remove_file(f.join("last-version.txt"));
     }
     let folder = o.config.unwrap_or_else(config::data_folder);
     let (mut settings, pins) = load(&folder);
-    // the choice of the updates in the installer, once (production build)
-    if save.is_some()
-        && autostart::take_setup_choice(&mut settings.check_updates, &mut settings.install_updates)
-    {
-        let _ = std::fs::write(folder.join("settings.json"), settings.to_json());
-    }
     // the classic Outlook on this PC and no source of appointments yet: its calendar is shown, once (written only into
     // the test copy)
     if let Some(save) = &save
@@ -249,15 +220,6 @@ fn start(o: Options) -> Result<ExitCode> {
     }
     diag::mark("settings read");
     let ui = Ui::new()?;
-    // the icon of the notifications comes from the shortcut in Start (it carries the app id), so from the exe: the PNG
-    // written beside the settings up to 2.0.7 goes (the user's wish, 2026-12-08)
-    for folder in [save.clone(), Some(std::env::temp_dir())]
-        .into_iter()
-        .flatten()
-    {
-        let _ = std::fs::remove_file(folder.join(format!("{TITLE}.png")));
-    }
-    shell::notify::forget_icon();
     diag::mark("drawing ready");
     // Rust Dock has 1.45, 1 and 0.7; here a little slower, as the user wants it
     ui.set_speed(match settings.animation_speed {
@@ -278,17 +240,8 @@ fn start(o: Options) -> Result<ExitCode> {
         Some(folder) => folder.join("gamemode.txt"),
         None => std::env::temp_dir().join(format!("{TITLE}-gamemode.txt")),
     };
-    let verb = settings.replace_start_menu;
     let dock = Dock::new(&ui, settings, pins, &folder, save, o.monitor, taskbar)?;
     diag::mark("dock made");
-    // the production build: the start at sign-in of the version before and "Pin to Start" of Explorer point to this
-    // program (in the background: the task is read by schtasks)
-    if logic::brand::PRODUCTION {
-        std::thread::spawn(move || {
-            autostart::take_over();
-            autostart::explorer_verb(verb);
-        });
-    }
     // busy background programs slowed down during full screen; they get their speed back at the end
     let _game = shell::game_mode::GameMode::start(game_file);
     if o.tray {
@@ -362,40 +315,18 @@ fn main() -> ExitCode {
         eprintln!("{USAGE}");
         return ExitCode::FAILURE;
     };
-    // the production build always takes the place of the taskbar and its notification area (no test switches)
-    if logic::brand::PRODUCTION {
+    // the released build always takes the place of the taskbar and its notification area (no test switches)
+    if logic::brand::STORE {
         o.hide_taskbar = true;
         o.tray = true;
     }
-    if let Some(on) = o.autostart {
-        autostart::set(on);
-        return ExitCode::SUCCESS;
+    // the StartupTask of the Store package passes no arguments: it says so in the activation
+    #[cfg(feature = "store")]
+    if started_by_task() {
+        o.startup = true;
     }
-    if o.repair {
-        let (settings, _) = load(&config::data_folder());
-        logic::text::set_czech(language::czech(
-            language::shared().unwrap_or(settings.language),
-        ));
-        autostart::take_over();
-        if autostart::is_on() {
-            autostart::set(true);
-        }
-        autostart::explorer_verb(settings.replace_start_menu);
-        return ExitCode::SUCCESS;
-    }
-    if o.exit || o.uninstall {
+    if o.exit {
         ui::close_window(TITLE);
-        if o.uninstall {
-            autostart::set(false);
-            autostart::explorer_verb(false);
-            // the dock gives the taskbar back before the uninstaller removes its files (at most 5 s)
-            for _ in 0..50 {
-                if !runs(&HSTRING::from(logic::brand::MUTEX)) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-        }
         return ExitCode::SUCCESS;
     }
     if let Some(pid) = o.wait_pid {
@@ -429,6 +360,15 @@ fn main() -> ExitCode {
         eprintln!("{e}");
         ExitCode::FAILURE
     })
+}
+
+/// Started at sign-in by the StartupTask of the Store package.
+#[cfg(feature = "store")]
+fn started_by_task() -> bool {
+    use windows::ApplicationModel::Activation::ActivationKind;
+    windows::ApplicationModel::AppInstance::GetActivatedEventArgs()
+        .and_then(|a| a.Kind())
+        .is_ok_and(|k| k == ActivationKind::StartupTask)
 }
 
 #[cfg(test)]
@@ -489,7 +429,6 @@ mod tests {
             bluetooth_battery: vec![("Sluchátka".into(), 70)],
             update_restart: true,
             shield: Some(1),
-            app_updates: vec!["Rust Dock 9.0.0".into()],
             quiet: true,
             ..Default::default()
         };
@@ -557,7 +496,7 @@ mod tests {
                 show_search_buttons: true,
                 show_task_view_button: true,
                 show_caps_lock: true,
-                top_bar_widgets: "night|awake".into(),
+                top_bar_widgets: "cast|awake".into(),
                 ..settings.clone()
             };
             let view = dock::top_bar::View {

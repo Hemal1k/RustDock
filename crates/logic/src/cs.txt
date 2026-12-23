@@ -43,7 +43,11 @@ Clipboard history	Historie schránky
 Texts copied since the app started; kept only in memory	Texty zkopírované od spuštění aplikace; drží se jen v paměti
 Enter copies the text	Enter zkopíruje text
 Weather	Počasí
-From the service Open-Meteo; the name of the city is sent to it	Ze služby Open-Meteo; odesílá se jí název města
+From the service Open-Meteo; the city, or without one your approximate location, is sent to it	Ze služby Open-Meteo; odesílá se jí město, bez něj vaše přibližná poloha
+Current location	Aktuální poloha
+Enter a city, or allow the location for Rust Dock in Windows.	Zadejte město, nebo ve Windows povolte Rust Docku polohu.
+The location could not be found. Enter a city.	Polohu se nepodařilo zjistit. Zadejte město.
+Windows lists the Wi-Fi networks only for apps that may use the location. Rust Dock does not ask for it here: allow it in the settings, or use More Wi-Fi settings.	Windows vypíšou sítě Wi-Fi jen aplikacím, které smí používat polohu. Rust Dock se na ni tady sám neptá: povolte ji v nastavení, nebo použijte Další nastavení Wi-Fi.
 City	Město
 City not found: {0}	Město nenalezeno: {0}
 The weather could not be loaded.	Počasí se nepodařilo načíst.
@@ -58,12 +62,6 @@ Dock look	Dok
 Bluetooth is turned off.	Bluetooth je vypnutý.
 Searching for devices…	Hledání zařízení…
 Remove notifications of read mail	Odebrat oznámení přečtené pošty
-Windows theme	Motiv Windows
-Choose a sound input	Vybrat zvukový vstup
-Sunrise and sunset	Východ a západ slunce
-Light from	Světlý od
-Dark from	Tmavý od
-With a low battery	Při nízké baterii
 In the next steps you choose a look and the basic options – everything can be changed later in the settings.	V dalších krocích vyberete vzhled a základní možnosti – vše jde později změnit v nastavení.
 Pinned apps, open windows, the notification area and the clock.	Připnuté aplikace, otevřená okna, oznamovací oblast a hodiny.
 Your apps, groups and recent files in three looks.	Vaše aplikace, skupiny a nedávné soubory ve třech vzhledech.
@@ -117,9 +115,6 @@ Confirm	Potvrdit
 Shut down in {0}	Vypnutí za {0}
 Display settings	Nastavení obrazovky
 Volume	Hlasitost
-Mute / unmute	Ztlumit / zrušit ztlumení
-Mute / unmute the microphone	Ztlumit / zapnout mikrofon
-Sound settings	Nastavení zvuku
 Volume mixer	Směšovač hlasitosti
 Wi-Fi: not connected	Wi-Fi: nepřipojeno
 No connection	Bez připojení
@@ -137,9 +132,6 @@ Pinned	Připnuté
 Recent	Poslední
 All apps	Všechny aplikace
 Loading apps…	Načítání aplikací…
-Power	Napájení
-Account settings	Nastavení účtu
-Copy result	Kopírovat výsledek
 Cut	Vyjmout
 Copy	Kopírovat
 Paste	Vložit
@@ -155,7 +147,6 @@ Status icons and clock	Stavové ikony a hodiny
 On which monitor; another monitor gets a dock of its own for them	Na kterém monitoru; jiný monitor pro ně dostane vlastní dok
 On the main dock	S hlavním dokem
 Length of the dock	Délka doku
-0 = as long as its apps; longer: free room after the apps	0 = podle aplikací; delší: volné místo za aplikacemi
 Widening spreads the icons	Roztažení rozestoupí ikony
 Dragging the ends of the dock in Advanced editing changes the spacing of the icons instead of adding free room	Tažení konců doku v Pokročilých úpravách mění rozestupy ikon místo přidání volného místa
 Apps that can show an icon	Které aplikace tam mohou mít ikonu
@@ -170,18 +161,12 @@ Folders	Složky
 Files	Soubory
 Enter copies the result	Enter zkopíruje výsledek
 No new notifications	Žádná nová oznámení
-Back to today	Zpět na dnešek
-Previous month	Předchozí měsíc
-Next month	Další měsíc
 Focus	Soustředění
-Do not disturb: on (notifications are muted)	Nerušit: zapnuto (oznámení jsou ztlumená)
-Do not disturb: off	Nerušit: vypnuto
 Do not disturb is on	Režim Nerušit je zapnutý
 Wireless display	Bezdrátový displej
 Do not disturb	Nerušit
 Off	Vypnuto
 On	Zapnuto
-Night light	Noční osvětlení
 Accessibility	Usnadnění
 Touch keyboard	Dotyková klávesnice
 Show or hide	Zobrazit nebo skrýt
@@ -192,11 +177,9 @@ Automatic	Automaticky
 Change brightness automatically when lighting changes	Měnit jas automaticky při změně osvětlení
 Sound	Zvuk
 App execution aliases	Aliasy spouštění aplikací
-{0} – plays	{0} – hraje
 Administrator rights	Oprávnění správce
 Battery saver	Spořič baterie
 Back	Zpět
-Scan again	Hledat znovu
 More Wi-Fi settings	Další nastavení Wi-Fi
 Network	Síť
 Not connected	Nepřipojeno
@@ -225,7 +208,6 @@ The security key is not correct.	Bezpečnostní klíč není správný.
 The network did not respond. Try again.	Síť neodpověděla. Zkuste to znovu.
 The network is no longer available.	Síť už není dostupná.
 Could not connect ({0}).	Nepodařilo se připojit ({0}).
-Could not connect to this network.	K této síti se nepodařilo připojit.
 Rust Dock settings	Nastavení Rust Docku
 Open app folder	Otevřít složku aplikace
 Cancel	Zrušit
@@ -234,7 +216,6 @@ Uninstall	Odinstalovat
 Uninstall {0}	Odinstalovat {0}
 This app and its data will be removed from this PC.	Aplikace a její data budou z tohoto počítače odebrány.
 All settings of Rust Dock go back to how they were after installing. Pinned apps stay.	Všechna nastavení Rust Docku se vrátí do stavu po instalaci. Připnuté aplikace zůstanou.
-Reset	Obnovit
 Dock	Dok
 Clock	Hodiny
 Size	Velikost
@@ -262,7 +243,6 @@ Solid panels without shadows, frosted glass and animations	Plné panely bez stí
 Apps	Aplikace
 Unit and currency conversion	Převod jednotek a měn
 Exchange rates from the European Central Bank	Kurzy měn z Evropské centrální banky
-Also turns off the delay of Windows for the apps started at sign-in	Vypne také zpoždění, se kterým Windows spouští aplikace po přihlášení
 App settings	Nastavení aplikace
 Automatic, dock mode	Automaticky, režim doku
 Size of the dock with its icons	Velikost doku i s ikonami
@@ -277,8 +257,6 @@ Icon size	Velikost ikon
 Do not disturb, VPN, muted microphone, restart for updates	Nerušit, VPN, ztlumený mikrofon, restart kvůli aktualizacím
 Shut down or sign out	Vypnutí nebo odhlášení
 Right-click Start or press Win+X. The items of "Shut down or sign out" are the same as those of the power button of Start. The arrows change the order in the menu.	Pravé tlačítko na Startu nebo Win+X. Položky „Vypnutí nebo odhlášení“ jsou stejné jako u tlačítka napájení ve Startu. Šipkami se mění pořadí v nabídce.
-Move up	Posunout nahoru
-Move down	Posunout dolů
 Updates of Windows: restart to finish them	Aktualizace Windows: dokončí je restart
 Clock and calendar	Hodiny a kalendář
 24-hour	24hodinový
@@ -332,7 +310,7 @@ PC screen only	Pouze obrazovka počítače
 Duplicate	Duplikovat
 Extend	Rozšířit
 Second screen only	Pouze druhá obrazovka
-Sleep and shutdown	Spánek a vypnutí
+Sleep & shutdown	Spánek a vypnutí
 Device encryption	Šifrování zařízení
 BitLocker Drive Encryption	Šifrování jednotky BitLocker
 Credential Manager	Správce přihlašovacích údajů
@@ -364,7 +342,6 @@ More Bluetooth settings	Další nastavení Bluetooth
 Downloads	Stažené soubory
 Place of these buttons	Umístění těchto tlačítek
 Open Windows Update	Otevřít Windows Update
-Restart options	Možnosti restartování
 Pin to Start	Připnout na Start
 Remove	Odebrat
 Back to the control center	Zpět do ovládacího centra
@@ -377,7 +354,6 @@ Save a workspace	Uložit pracovní prostor
 Open a workspace	Otevřít pracovní prostor
 No saved workspaces	Žádné uložené pracovní prostory
 On / off	Zapne / vypne
-Bluetooth devices	Zařízení Bluetooth
 List of workspaces	Seznam pracovních prostorů
 Load	Načíst
 Save	Uložit
@@ -428,12 +404,8 @@ Settings → Keyboard shortcuts: your own keys for the control center, calendar,
 Everything can be changed	Všechno jde změnit
 Settings: look of the dock, top bar, status icons, Start and search. Settings can be exported to another PC together with pinned apps.	Nastavení: vzhled doku, horní lišta, stavové ikony, Start a hledání. Nastavení přenesete na jiné PC i s připnutými aplikacemi.
 Group	Skupina
-Name of the group	Název skupiny
 Searching for wireless displays…	Hledání bezdrátových displejů…
-Ungroup	Zrušit skupinu
-Remove from group	Odebrat ze skupiny
 Calendars	Kalendáře
-Rust Dock ended unexpectedly several times in a row, so it was not started again. The Windows taskbar is back.	Rust Dock se několikrát po sobě neočekávaně ukončil, proto se znovu nespustil. Hlavní panel Windows je zpět.
 Name in Start (empty = the app's name)	Název ve Startu (prázdné = název aplikace)
 Notification position	Umístění oznámení
 At the clock	U hodin
@@ -455,7 +427,6 @@ Device settings	Nastavení zařízení
 On the top bar – title and play / pause	Na horní liště – název a přehrát / pozastavit
 Indicators	Značky
 Eject	Vysunout
-Show or hide the calendar	Zobrazit nebo skrýt kalendář
 Today	Dnes
 Loading…	Načítání…
 Outlook did not answer.	Outlook neodpověděl.
@@ -505,7 +476,6 @@ Position on screen	Umístění na obrazovce
 Bottom	Dole
 Top	Nahoře
 All apps as a grid	Všechny aplikace jako mřížka
-All	Vše
 Volume level	Úroveň hlasitosti
 View: Grid	Zobrazení: Mřížka
 View: List	Zobrazení: Seznam
@@ -514,7 +484,6 @@ List	Seznam
 Right-click Start or press Win+X	Pravé tlačítko na Startu nebo Win+X
 User	Uživatel
 Mobile data	Mobilní data
-Right-click: SIM and eSIM settings	Pravé tlačítko: nastavení SIM a eSIM
 At the top only without the top bar	Nahoře jen bez horní lišty
 At the end of the dock, or of the top bar	Na konci doku nebo horní lišty
 Items of the power button	Položky tlačítka napájení
@@ -566,15 +535,11 @@ Windows Security	Zabezpečení Windows
 Control Panel	Ovládací panely
 Look	Vzhled
 Modern	Moderní
-Battery saver works only on battery	Spořič baterie funguje jen na baterii
-Battery saver: on	Spořič baterie: zapnutý
-Battery saver: off	Spořič baterie: vypnutý
 On all monitors	Na všech monitorech
 Control center	Ovládací centrum
 Parts	Části
 Quick buttons	Rychlá tlačítka
 Media playback	Přehrávání médií
-Edit the control center	Upravit ovládací centrum
 Placement	Umístění
 Items on the dock	Prvky doku
 Start button look	Vzhled tlačítka Start
@@ -596,8 +561,6 @@ Remove space	Odebrat mezeru
 Add space	Přidat mezeru
 Add separator	Přidat oddělovač
 Remove separator	Odebrat oddělovač
-Change to a separator	Změnit na oddělovač
-Change to a space	Změnit na mezeru
 Original order of the parts	Původní pořadí částí
 Rename…	Přejmenovat…
 Rename	Přejmenovat
@@ -605,9 +568,6 @@ Name in the dock (empty = the app's name)	Název na doku (prázdné = název apl
 Change icon…	Změnit ikonu…
 Original icon	Původní ikona
 OK	OK
-Open in Explorer	Otevřít v Průzkumníkovi
-The folder is empty	Složka je prázdná
-Show in folder	Zobrazit ve složce
 Empty Recycle Bin	Vysypat koš
 Microphone	Mikrofon
 Camera	Fotoaparát
@@ -618,16 +578,12 @@ Power mode	Režim napájení
 Efficiency	Úsporný
 Balanced	Vyvážený
 Performance	Výkon
-Clear all notifications	Vymazat všechna oznámení
 Clear all	Vymazat vše
-Dismiss	Zavřít
 General	Obecné
 Arrangement	Uspořádání
 Export…	Exportovat…
 Import…	Importovat…
 Import settings	Import nastavení
-Unsuitable file	Nevhodný soubor
-Settings file	Soubor nastavení
 About Rust Dock	O aplikaci
 Author	Autor
 Version	Verze
@@ -636,7 +592,6 @@ Links	Odkazy
 Quick controls	Rychlé ovládání
 Brightness	Jas
 Mute the sound	Ztlumit zvuk
-Dark mode	Tmavý režim
 Mute the microphone	Ztlumit mikrofon
 Best power efficiency	Nejlepší úspora energie
 Best performance	Nejvyšší výkon
@@ -648,29 +603,7 @@ Open workspace {0}	Otevřít pracovní prostor {0}
 Enter twice	Dvakrát Enter
 Press Enter again to confirm	Pro potvrzení stiskněte Enter znovu
 Not available on this PC	Na tomto PC není k dispozici
-No antivirus is on – the PC is not protected.	Žádný antivirus není zapnutý – PC není chráněné.
-Updates	Aktualizace
-Check for updates automatically	Automaticky hledat aktualizace
-After the start and then every 12 hours	Po spuštění a pak každých 12 hodin
-Install updates automatically	Automaticky instalovat aktualizace
-In the background, without the window of the installer – the dock starts again by itself	Na pozadí, bez okna instalátoru – dok se pak sám znovu spustí
-Check for updates	Hledat aktualizace
-Check now	Zkontrolovat
-Checking…	Hledání…
-GitHub could not be reached.	GitHub není dostupný.
-Rust Dock is up to date.	Rust Dock je aktuální.
-Rust Dock {0} is being prepared, try again in a few minutes.	Rust Dock {0} se připravuje, zkuste to za pár minut.
-Rust Dock {0} is available.	Je dostupný Rust Dock {0}.
-Install	Nainstalovat
-Download	Stáhnout
-Click: install	Kliknutím nainstalujete
-Install Rust Dock {0}	Nainstalovat Rust Dock {0}
-Download Rust Dock {0}	Stáhnout Rust Dock {0}
 What's new	Co je nového
-Skip this version	Tuto verzi přeskočit
-Downloading Rust Dock {0}…	Stahování Rust Docku {0}…
-Downloading Rust Dock {0} – {1}%	Stahování Rust Docku {0} – {1} %
-Installing Rust Dock {0}…	Instalace Rust Docku {0}…
 Top bar	Horní lišta
 Name of the active app	Název aktivní aplikace
 Automatically hide the top bar	Automaticky skrývat horní lištu
@@ -687,7 +620,6 @@ Play / pause – right-click: previous / next	Přehrát / pozastavit – pravým
 Desktop	Plocha
 Diagnostics	Diagnostika
 Debug mode	Režim ladění
-Diagnostic data	Diagnostická data
 This file does not contain Rust Dock settings.	Tento soubor neobsahuje nastavení Rust Docku.
 The file also contains pinned apps. They replace your current pins of the dock and Start and will start these programs and paths:	Soubor obsahuje i připnuté aplikace. Nahradí vaše současné připnuté položky v doku a ve Startu a budou spouštět tyto programy a cesty:
 Import with pinned apps	Importovat i s připnutými aplikacemi
@@ -734,8 +666,6 @@ Output	Výstup
 Input	Vstup
 System sounds	Systémové zvuky
 More sound settings	Další nastavení zvuku
-Devices and volume mixer	Zařízení a směšovač hlasitosti
-Choose a sound output	Zvolit zvukový výstup
 No app is playing sound	Žádná aplikace nepřehrává zvuk
 Done	Hotovo
 Drag to move, − hides, + adds	Přetažením přesunete, − skryje, + přidá
@@ -744,7 +674,6 @@ Not set	Nenastaveno
 Space	Mezerník
 Notifications and calendar	Oznámení a kalendář
 Mute sound	Ztlumit zvuk
-Remove the shortcut	Odebrat zkratku
 Press the keys…	Stiskněte klávesy…
 Open Start	Otevřít Start
 Opens the control center instead of the quick settings of Windows	Otevře ovládací centrum místo rychlého nastavení Windows
@@ -765,5 +694,5 @@ Keyboard shortcuts	Klávesové zkratky
 Opens Start with the search	Otevře Start s hledáním
 Menu of the Start button	Nabídka tlačítka Start
 Force quit	Vynutit ukončení
-Not available yet	Zatím není k dispozici
 Choose a colour	Vybrat barvu
+Pin to Rust Dock Start	Připnout na Start Rust Docku

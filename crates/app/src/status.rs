@@ -29,8 +29,6 @@ enum Sign {
     Both(char),
     /// Updates of Windows wait for a restart: the sign with a dot in the accent colour.
     Update,
-    /// A new version of the dock: the download sign.
-    AppUpdate,
     /// The shield of Windows Security: 0 all is well, 1 an action recommended, 2 an action needed, 3 no antivirus on.
     Shield(u8),
     /// Bluetooth switched on: bright with a device connected (a dot on each side), dim without one.
@@ -47,8 +45,6 @@ enum Tone {
 /// A status sign with a menu of its own on the right button (the rest of the status opens the control center).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Special {
-    /// A new version of the dock itself.
-    AppUpdate,
     /// Updates of Windows wait for a restart.
     Update,
     /// The shield of Windows Security.
@@ -84,9 +80,6 @@ impl Signs {
         let mut all = vec![];
         // its temperature goes after its sign, once the signs are all there
         let mut weather = None;
-        if !now.app_updates.is_empty() {
-            all.push(Sign::AppUpdate);
-        }
         if s.show_status_signs && now.update_restart {
             all.push(Sign::Update);
         }
@@ -180,7 +173,6 @@ impl Signs {
             Sign::Number(text) => gfx.measure(text, NUMBER).ceil(),
             Sign::Both(_) => self.size + (self.size * 0.45).round(),
             Sign::Bluetooth(_) | Sign::Update | Sign::Shield(_) => self.size.round(),
-            Sign::AppUpdate => self.size.round(),
         }
     }
 
@@ -209,7 +201,6 @@ impl Signs {
             .iter()
             .position(|&(from, length)| at >= from - GAP / 2.0 && at < from + length + GAP / 2.0)?;
         match self.all.get(i)? {
-            Sign::AppUpdate => Some(Special::AppUpdate),
             Sign::Update => Some(Special::Update),
             Sign::Shield(_) => Some(Special::Shield),
             _ => None,
@@ -315,10 +306,6 @@ impl Signs {
                     p.glyph(*wifi, at, small, c.text);
                 }
                 Sign::Battery(b) => self.battery(p, *b, x, middle, c),
-                Sign::AppUpdate => {
-                    // the download sign of Windows: a new version of the dock waits
-                    p.glyph('\u{E896}', square, w, c.text);
-                }
                 Sign::Update => {
                     p.glyph('\u{E72C}', square, w, c.text);
                     let dot = 5.0;

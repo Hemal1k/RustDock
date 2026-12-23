@@ -331,16 +331,9 @@ settings! {
     show_privacy ShowPrivacy: bool = true,
     /// Orange camera icon while an app uses it (on as the microphone one of earlier versions).
     show_camera_use ShowCameraUse: bool = true,
-    /// Orange location pin while an app uses the location (on by default since 2.0.0).
+    /// Orange location pin while an app uses the location (on by default).
     show_location_use ShowLocationUse: bool = true,
-    /// New versions looked for on GitHub after the start and then regularly (on: the update is what the user asked for).
-    check_updates CheckUpdates: bool = true,
-    /// How often the automatic check looks: 0 every hour, 1 every 3 hours, 2 every 6 hours (default), 3 every 12 hours, 4 once a day.
-    /// A new version found by the automatic check is installed at once (installed dock only; off by default).
-    install_updates InstallUpdates: bool = false,
-    /// A version the user chose to skip ("1.6.0"): not offered by the automatic check.
-    skipped_update SkippedUpdate: String = "",
-    /// The shield of Windows Security among the status icons instead of its icon in the notification area (on by default since 2.0.0).
+    /// The shield of Windows Security among the status icons instead of its icon in the notification area (on by default).
     show_security ShowSecurity: bool = true,
     /// Recycle Bin at the end of the apps (empty / full, drop files on it to delete them).
     show_recycle_bin ShowRecycleBin: bool = false,
@@ -376,11 +369,6 @@ settings! {
     show_input_language ShowInputLanguage: bool = true,
     /// Number of new notifications next to the clock (since the calendar was last opened).
     show_notification_count ShowNotificationCount: bool = true,
-    /// The light / dark mode of Windows by itself: 0 = by hand (Windows), 1 = sunrise and sunset, 2 = own times.
-    os_theme_schedule OsThemeSchedule: i32 = 0 in 0..=2,
-    /// Own times of the schedule ("HH:mm"): light from, dark from.
-    os_theme_light_at OsThemeLightAt: String = "07:00",
-    os_theme_dark_at OsThemeDarkAt: String = "19:00",
     /// A notification of Outlook goes from the notification center once its message is read (off by default).
     remove_read_mail RemoveReadMail: bool = false,
     status_icon_size StatusIconSize: f64 = 14.0 in 12.0..=28.0,
@@ -591,7 +579,7 @@ mod tests {
 
     #[test]
     fn all_settings_there_and_back() {
-        assert_eq!(Settings::KEYS.len(), 155);
+        assert_eq!(Settings::KEYS.len(), 149);
         let s = Settings {
             weather_city: "Plzeň \"+\" \\ \t".into(),
             magnification: 1.15,

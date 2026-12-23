@@ -1,5 +1,6 @@
 //! The weather of a chosen city among the status icons, from the free service Open-Meteo (only while it is switched on),
-//! the place is looked up once for each city, the weather every 30 minutes.
+//! the place is looked up once for each city, the weather every 30 minutes. Without a city it is the weather where the PC
+//! is, when the user allowed the location (asked for when the weather is turned on, nowhere else).
 
 use logic::text::{t, t1};
 use serde_json::Value;
@@ -16,6 +17,17 @@ pub fn tip() -> String {
 pub fn set_tip(text: &str) {
     *TIP.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = text.to_string();
+}
+
+/// The user has just answered the question about the location: the weather without a city is read again at once.
+static ANSWERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn answered() {
+    ANSWERED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn take_answered() -> bool {
+    ANSWERED.swap(false, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// What the status icons show: the sign and "12 °C", and the line of the tooltip and the settings.
@@ -130,6 +142,26 @@ pub fn now(city: &str, place: &Place) -> Weather {
         glyph: Some(glyph),
         text: format!("{temp} °C"),
         tip: format!("{city}: {temp} °C, {}", t(what)),
+    }
+}
+
+/// The weather where the PC is, by the location of Windows. Waits: not on the thread of the windows.
+pub fn here() -> Weather {
+    if system::location::access() != system::location::Access::Allowed {
+        return Weather {
+            tip: t("Enter a city, or allow the location for Rust Dock in Windows.").into(),
+            ..Weather::default()
+        };
+    }
+    match system::location::position() {
+        Some((lat, lon)) => {
+            let label = t("Current location").to_string();
+            now(&label.clone(), &Place { label, lat, lon })
+        }
+        None => Weather {
+            tip: t("The location could not be found. Enter a city.").into(),
+            ..Weather::default()
+        },
     }
 }
 

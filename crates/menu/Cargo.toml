@@ -1,0 +1,33 @@
+[package]
+name = "menu"
+version.workspace = true
+edition.workspace = true
+
+# "Pin to Rust Dock Start" in the context menus of Explorer, the one of Windows 11 (IExplorerCommand) and the classic one
+# (IContextMenu): a COM server that the package declares (store/AppxManifest.xml).
+[lib]
+name = "RustDockMenu"
+crate-type = ["cdylib"]
+
+[features]
+# the released build; never on by default: a build or test of the whole workspace would get the real data folder with it
+store = ["config/store", "logic/store"]
+
+[dependencies]
+config.workspace = true
+logic.workspace = true
+windows-core.workspace = true
+
+[dependencies.windows]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Registry",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+]

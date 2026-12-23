@@ -8,8 +8,9 @@ name = "RustDock"
 path = "src/main.rs"
 
 [features]
-# the build that is released: its names, data folder, start at sign-in and updates
-production = ["logic/production", "config/production"]
+# the build that is released: the package of the Microsoft Store (see store/). Never on by default: tests and trial builds
+# keep to the test copy of the settings
+store = ["logic/store", "config/store"]
 
 [dependencies]
 config.workspace = true
@@ -23,6 +24,7 @@ windows-numerics.workspace = true
 [dependencies.windows]
 workspace = true
 features = [
+    "ApplicationModel_Activation",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Security",

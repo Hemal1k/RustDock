@@ -79,24 +79,16 @@ const LINK: Style = Style::new(Font::Text, 12.0, Align::End);
 /// The parts in their default order.
 const SECTIONS: [&str; 6] = ["tiles", "brightness", "sound", "media", "power", "battery"];
 /// The quick buttons in their default order (two in a row).
-const TILES: [&str; 14] = [
-    "net", "cell", "dnd", "bt", "airplane", "night", "cast", "access", "vpn", "display", "awake",
+const TILES: [&str; 13] = [
+    "net", "cell", "dnd", "bt", "airplane", "cast", "access", "vpn", "display", "awake",
     "keyboard", "sticky", "filter",
 ];
-/// Quick buttons that came after 1.15.0: hidden where the buttons were chosen before.
+/// Quick buttons that came later: hidden where the buttons were chosen before.
 const ADDED: [&str; 3] = ["keyboard", "sticky", "filter"];
 /// The quick buttons of a new installation after the network and the radios, four in all.
-const DEFAULT_FILL: [&str; 4] = ["dnd", "night", "awake", "cast"];
+const DEFAULT_FILL: [&str; 4] = ["dnd", "awake", "cast", "display"];
 /// What can move to the top bar.
-const MOVABLE: [&str; 7] = [
-    "night",
-    "cast",
-    "access",
-    "display",
-    "awake",
-    "brightness",
-    "power",
-];
+const MOVABLE: [&str; 6] = ["cast", "access", "display", "awake", "brightness", "power"];
 
 fn split(s: &str) -> Vec<&str> {
     s.split('|').filter(|s| !s.is_empty()).collect()
@@ -197,7 +189,7 @@ fn set_shown(s: &mut Settings, id: &str, show: bool, bluetooth: bool, mobile: bo
 }
 
 /// The names of the parts and the quick buttons, for the settings.
-pub(crate) const NAMES: [(&str, &str); 20] = [
+pub(crate) const NAMES: [(&str, &str); 19] = [
     ("tiles", "Quick buttons"),
     ("brightness", "Display"),
     ("sound", "Sound"),
@@ -209,12 +201,11 @@ pub(crate) const NAMES: [(&str, &str); 20] = [
     ("dnd", "Do not disturb"),
     ("bt", "Bluetooth"),
     ("airplane", "Airplane mode"),
-    ("night", "Night light"),
     ("cast", "Cast"),
     ("access", "Accessibility"),
     ("vpn", "VPN"),
     ("display", "Monitors"),
-    ("awake", "Sleep and shutdown"),
+    ("awake", "Sleep & shutdown"),
     ("keyboard", "Touch keyboard"),
     ("sticky", "Sticky keys"),
     ("filter", "Filter keys"),
@@ -340,9 +331,8 @@ struct State {
     awake: bool,
     /// A planned shutdown.
     shutdown_at: Option<std::time::SystemTime>,
-    /// Airplane mode and night light, None when Windows does not say.
+    /// Airplane mode, None when Windows does not say.
     airplane: Option<bool>,
-    night: Option<bool>,
     /// The VPN up now, and whether Windows has any.
     vpn: Option<String>,
     vpn_profiles: bool,
@@ -514,11 +504,6 @@ fn tile(id: &str, st: &State, s: &Settings) -> Option<Tile> {
             simple('\u{EC05}', "Mobile data", on_off(on), on)
         }
         "dnd" => simple('\u{E708}', "Do not disturb", on_off(now.quiet), now.quiet),
-        // switched right here when its state can be read, else its page of Settings
-        "night" => match st.night {
-            Some(on) => simple('\u{E706}', "Night light", on_off(on), on),
-            None => simple('\u{E706}', "Night light", t("Settings").into(), false),
-        },
         "cast" => simple('\u{EC15}', "Cast", t("Wireless display").into(), false),
         "access" => simple('\u{E776}', "Accessibility", t("Settings").into(), false),
         "keyboard" => simple(
@@ -547,7 +532,7 @@ fn tile(id: &str, st: &State, s: &Settings) -> Option<Tile> {
                 None => on_off(st.awake),
             };
             let on = st.awake || st.shutdown_at.is_some();
-            simple('\u{E7E8}', "Sleep and shutdown", state, on)
+            simple('\u{E7E8}', "Sleep & shutdown", state, on)
         }
         _ => return None,
     })
@@ -1243,7 +1228,6 @@ impl Control {
             awake: self.awake.get(),
             shutdown_at: self.shutdown_at.get(),
             airplane: system::quick::airplane(),
-            night: system::quick::night_light(),
             vpn: system::vpn::active(&vpn_profiles),
             vpn_profiles: !vpn_profiles.is_empty(),
             sticky: system::access::sticky_keys(),
@@ -2898,7 +2882,6 @@ impl Control {
             "bluetooth" => now.bluetooth_radio,
             "airplane" => system::quick::airplane(),
             "dnd" => Some(now.quiet),
-            "dark" => Some(!system::theme::windows_light()),
             "awake" => Some(self.awake.get()),
             "saver" => now.battery_saver,
             _ => None,
@@ -3013,9 +2996,6 @@ impl Control {
                 let _ = system::quiet::set(!on);
                 self.watch.read();
             }
-            "dark" => {
-                system::theme::set_windows(on);
-            }
             "awake" => {
                 self.awake.set(!on);
                 system::power::keep_awake(!on);
@@ -3041,10 +3021,6 @@ impl Control {
                 let _ = system::quiet::set(!now.quiet);
                 self.watch.read();
             }
-            "night" => match st.night {
-                Some(on) if system::quick::set_night_light(!on) => {}
-                _ => self.open("ms-settings:nightlight"),
-            },
             "airplane" => {
                 if let Some(on) = st.airplane {
                     system::quick::set_airplane(!on);
@@ -3425,9 +3401,9 @@ mod tests {
         set_shown(&mut s, "vpn", true, false, false);
         let (_, tiles) = shown(&s, &Status::default());
         // the four of a new installation first, then the one added
-        assert_eq!(tiles, ["net", "dnd", "night", "awake", "vpn"]);
-        set_shown(&mut s, "night", false, false, false);
-        assert!(!shown(&s, &Status::default()).1.contains(&"night"));
+        assert_eq!(tiles, ["net", "dnd", "cast", "awake", "vpn"]);
+        set_shown(&mut s, "cast", false, false, false);
+        assert!(!shown(&s, &Status::default()).1.contains(&"cast"));
         move_to(&mut s, "vpn", "net");
         assert_eq!(shown(&s, &Status::default()).1[..2], ["vpn", "net"]);
         // a quick button does not go among the parts
@@ -3458,10 +3434,10 @@ mod tests {
             ..Status::default()
         };
         let (sections, tiles) = shown(&s, &now);
-        assert_eq!(tiles, ["net", "dnd", "bt", "night"]);
+        assert_eq!(tiles, ["net", "dnd", "bt", "awake"]);
         assert!(sections.contains(&"sound"));
         now.bluetooth_radio = None;
-        assert_eq!(shown(&s, &now).1, ["net", "dnd", "night", "awake"]);
+        assert_eq!(shown(&s, &now).1, ["net", "dnd", "cast", "awake"]);
     }
 
     #[test]

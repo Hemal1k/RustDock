@@ -1,5 +1,6 @@
 //! The Wi-Fi networks around: scanning, connecting and disconnecting. Waits for Windows: not on the thread of the windows.
 
+use crate::location::{self, Access};
 use std::sync::mpsc::channel;
 use std::time::Duration;
 use windows::Devices::WiFi::{
@@ -29,6 +30,9 @@ pub enum Problem {
     NoAccess,
     /// The same, by a policy of the PC (often set by a privacy tool): it cannot be switched on in Settings.
     NoAccessByPolicy,
+    /// The package may not use the location, or the user was not asked: scanning would bring up the question, which only
+    /// the weather may do (see `location`).
+    NoLocation,
     NoAdapter,
     /// The scan failed.
     Failed,
@@ -77,8 +81,15 @@ fn off_by_policy() -> bool {
     r.is_ok() && value != 0
 }
 
-/// The adapter, asked for only when the page is opened: asking can bring up a message of Windows.
+/// The adapter. Never brings up the question of Windows about the location: without the location there is no list.
 fn adapter() -> Result<WiFiAdapter, Problem> {
+    if matches!(location::access(), Access::NotAsked | Access::Denied) {
+        return Err(if off_by_policy() {
+            Problem::NoAccessByPolicy
+        } else {
+            Problem::NoLocation
+        });
+    }
     let access = WiFiAdapter::RequestAccessAsync().and_then(|a| a.join());
     if access != Ok(WiFiAccessStatus::Allowed) {
         return Err(if off_by_policy() {

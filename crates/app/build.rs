@@ -1,4 +1,4 @@
-// Embeds the icon, the version info and the manifest into the exe . Both builds are named Rust Dock.
+// Embeds the icon, the version info and the manifest into the exe.
 fn main() {
     println!("cargo:rerun-if-changed=../../assets/RustDock.ico");
     println!("cargo:rerun-if-changed=build.rs");
@@ -11,7 +11,7 @@ fn main() {
         .set("FileDescription", "Rust Dock")
         .set("ProductName", "Rust Dock")
         .set("OriginalFilename", &format!("{name}.exe"))
-        .set("CompanyName", "Rust Dock")
+        .set("CompanyName", "Hemalik")
         .set("LegalCopyright", "© Hemalik")
         .set_manifest(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

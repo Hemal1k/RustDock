@@ -1,6 +1,6 @@
 //! The language of the texts: `language.txt` in the settings folder (`%LocalAppData%\RustDock\Config`) holds auto, en or cs. A
 //! language picked in the settings is written there and every running part of the dock switches to it at once, without
-//! a restart. At the start the file wins over the own setting. Only the production build writes the file, the test
+//! a restart. At the start the file wins over the own setting. Only the released build writes the file, the test
 //! version only reads it.
 
 use std::cell::Cell;
@@ -60,9 +60,9 @@ pub fn changed(language: i32) {
     write(language);
 }
 
-/// Written into the file (the production build only).
+/// Written into the file (the released build only).
 fn write(language: i32) {
-    if !logic::brand::PRODUCTION || shared() == Some(language) {
+    if !logic::brand::STORE || shared() == Some(language) {
         return;
     }
     let Some(f) = file() else {

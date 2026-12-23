@@ -3,7 +3,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
-use std::sync::PoisonError;
 
 use config::Settings;
 use logic::text::t;
@@ -129,23 +128,6 @@ type Cities = std::sync::Arc<std::sync::Mutex<Option<(String, Vec<String>)>>>;
 /// The calendars of Outlook for the row that asked (None: Outlook did not answer).
 type Calendars = std::sync::Arc<std::sync::Mutex<Option<(usize, Option<Vec<String>>)>>>;
 
-/// "Check for updates" of the production build: what it is doing or found.
-#[derive(Clone, Debug, Default, PartialEq)]
-enum Check {
-    #[default]
-    Idle,
-    Checking,
-    UpToDate,
-    Failed,
-    /// Newer, but its installer is still being attached to the release.
-    Coming(String),
-    Found(crate::updater::Release),
-    /// "Downloading Rust Dock 2.0.1…"
-    Busy(String),
-    /// The installer runs: the dock ends.
-    Done,
-}
-type Checks = std::sync::Arc<std::sync::Mutex<Check>>;
 type TraySource = Box<dyn Fn() -> Vec<String>>;
 /// The file names of the apps with an open window.
 type AppsSource = Box<dyn Fn() -> Vec<String>>;
@@ -171,7 +153,6 @@ pub struct SettingsWindow {
     field: RefCell<TextField>,
     focus: Cell<Focus>,
     on_change: RefCell<Option<Change>>,
-    windows_light: Cell<bool>,
     /// The menu of the settings file.
     on_file: RefCell<Option<OnFile>>,
     /// The programs with icons in the notification area now.
@@ -193,7 +174,6 @@ pub struct SettingsWindow {
     /// The places found for the city typed (the text asked for, the names), from the thread of the search.
     cities: Cities,
     calendars: Calendars,
-    update_check: Checks,
     /// The choice of an own colour, made at its first use.
     picker: RefCell<Option<Rc<crate::color_picker::ColorPicker>>>,
     /// Opens the setup guide.
@@ -230,7 +210,6 @@ impl SettingsWindow {
             field: RefCell::default(),
             focus: Cell::new(Focus::Nothing),
             on_change: RefCell::default(),
-            windows_light: Cell::new(true),
             recording: Cell::default(),
             back: Cell::default(),
             tray_source: RefCell::default(),
@@ -244,7 +223,6 @@ impl SettingsWindow {
             note: RefCell::default(),
             cities: std::sync::Arc::default(),
             calendars: std::sync::Arc::default(),
-            update_check: std::sync::Arc::default(),
             picker: RefCell::default(),
             on_guide: RefCell::default(),
         });
@@ -321,78 +299,6 @@ impl SettingsWindow {
     }
 
     /// The dock does it, then the rows of the workspaces are read again.
-    /// What "Check for updates" says, and its button (empty: none while it works).
-    fn check_texts(&self) -> (String, &'static str) {
-        let state = self
-            .update_check
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        let installed = crate::updater::installed_for().is_some();
-        match state {
-            Check::Idle => (String::new(), "Check now"),
-            Check::Checking => (t("Checking…").into(), ""),
-            Check::UpToDate => (t("Rust Dock is up to date.").into(), "Check now"),
-            Check::Failed => (t("GitHub could not be reached.").into(), "Check now"),
-            Check::Coming(v) => (
-                logic::text::t1(
-                    "Rust Dock {0} is being prepared, try again in a few minutes.",
-                    v,
-                ),
-                "Check now",
-            ),
-            Check::Found(r) => (
-                logic::text::t1("Rust Dock {0} is available.", r.version_text()),
-                if installed { "Install" } else { "Download" },
-            ),
-            Check::Busy(text) => (text, ""),
-            Check::Done => (String::new(), ""),
-        }
-    }
-
-    /// "Check now" asks GitHub (a skipped version counts here); "Install" downloads and runs the installer.
-    fn check_update(&self) {
-        let state = self
-            .update_check
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        let (into, waker) = (self.update_check.clone(), self.window.waker());
-        let set = move |c: Check| {
-            *into.lock().unwrap_or_else(PoisonError::into_inner) = c;
-            waker.wake();
-        };
-        match state {
-            Check::Idle | Check::UpToDate | Check::Failed | Check::Coming(_) => {
-                set(Check::Checking);
-                std::thread::spawn(move || {
-                    set(match crate::updater::check() {
-                        None => Check::Failed,
-                        Some(r) if crate::updater::offered(&r, "", false) => Check::Found(r),
-                        Some(r) if crate::updater::coming(&r) => Check::Coming(r.version_text()),
-                        Some(_) => Check::UpToDate,
-                    });
-                });
-            }
-            Check::Found(r) => {
-                set(Check::Busy(logic::text::t1(
-                    "Downloading Rust Dock {0}…",
-                    r.version_text(),
-                )));
-                std::thread::spawn(move || {
-                    let busy = |text: String| {
-                        if !text.is_empty() {
-                            set(Check::Busy(text));
-                        }
-                    };
-                    let done = crate::updater::install(&r, &busy, true);
-                    set(if done { Check::Done } else { Check::Found(r) });
-                });
-            }
-            Check::Checking | Check::Busy(_) | Check::Done => {}
-        }
-    }
-
     fn space(&self, action: SpaceAction) {
         if let Some(act) = &*self.on_space.borrow() {
             act(action);
@@ -521,7 +427,6 @@ impl SettingsWindow {
     pub fn open(&self, settings: &Settings, page: Option<&str>) -> Result<()> {
         *self.settings.borrow_mut() = settings.clone();
         crate::diag::timed("settings", "facts", 20, || self.read_facts());
-        self.windows_light.set(system::theme::windows_light());
         crate::diag::timed("settings", "pages", 20, || self.rebuild());
         if let Some(n) = page.and_then(|id| self.pages.borrow().iter().position(|p| p.id == id)) {
             self.go_to(n);
@@ -1006,7 +911,7 @@ impl SettingsWindow {
         let r = placed.control;
         let i = placed.item;
         let hot = self.fade.hover();
-        let value = |key: &str| pages::value(s, key, self.windows_light.get());
+        let value = |key: &str| pages::value(s, key);
         // a button lit by the part of it under the mouse (fading in and out)
         let button = |r: Rect, spot: Option<Spot>| {
             p.fill(r, CONTROL_RADIUS, c.control);
@@ -1051,7 +956,7 @@ impl SettingsWindow {
                 let level = ((v - low) / (high - low)) as f32;
                 paint_slider(p, slider, level, c);
             }
-            Row::Text(key) | Row::Time(key) => {
+            Row::Text(key) => {
                 p.fill(r, CONTROL_RADIUS, c.control);
                 p.outline(r, CONTROL_RADIUS, c.control_stroke);
                 let inner = Rect::new(r.x + 11.0, r.y, r.w - 22.0, r.h);
@@ -1103,7 +1008,6 @@ impl SettingsWindow {
                 }
             }
             Row::Info(text) => p.text(text, r, BODY_END, c.text2),
-            Row::Later => p.text(t("Not available yet"), r, BODY_END, c.text2),
             Row::Nav(_) => p.glyph('\u{E76C}', r, 12.0, c.text),
             Row::Picture => {
                 let shown = Rect::new(r.x, r.y + (BOX - 28.0) / 2.0, 28.0, 28.0);
@@ -1184,18 +1088,6 @@ impl SettingsWindow {
                 button(r, Some(Spot::Row(i)));
                 let middle = Style::new(Font::Text, 14.0, Align::Middle);
                 p.text(t("Open"), r, middle, c.text);
-            }
-            Row::CheckUpdate => {
-                let middle = Style::new(Font::Text, 14.0, Align::Middle);
-                let (text, label) = self.check_texts();
-                let w = check_button(p.gfx, label);
-                let b = Rect::new(r.x + r.w - w, r.y, w, BOX);
-                if !label.is_empty() {
-                    button(b, Some(Spot::Row(i)));
-                    p.text(t(label), b, middle, c.text);
-                }
-                let said = Rect::new(r.x, r.y, r.w - w - 12.0, BOX);
-                p.text(&text, said, BODY_END, c.text2);
             }
             Row::Space(_) | Row::OwnZones => {
                 let middle = Style::new(Font::Text, 14.0, Align::Middle);
@@ -1396,12 +1288,7 @@ impl SettingsWindow {
                         return Some(Spot::Swatch(i, k));
                     }
                 }
-                Row::Tray(_)
-                | Row::AddRule
-                | Row::NewSpace
-                | Row::Calendars
-                | Row::Guide
-                | Row::CheckUpdate => {
+                Row::Tray(_) | Row::AddRule | Row::NewSpace | Row::Calendars | Row::Guide => {
                     if placed.control.inset(-4.0).contains(x, y) {
                         return Some(Spot::Row(i));
                     }
@@ -1446,7 +1333,7 @@ impl SettingsWindow {
                         return Some(Spot::Row(i));
                     }
                 }
-                Row::Toggle(_) | Row::Choice(..) | Row::Text(_) | Row::Time(_) => {
+                Row::Toggle(_) | Row::Choice(..) | Row::Text(_) => {
                     if placed.control.inset(-4.0).contains(x, y) {
                         return Some(Spot::Row(i));
                     }
@@ -1516,12 +1403,7 @@ impl SettingsWindow {
     }
 
     fn set(&self, key: &'static str, v: f64) {
-        let also = std::cell::Cell::new(pages::Also::Nothing);
-        self.change(|s| also.set(pages::set_value(s, key, v)));
-        if let pages::Also::WindowsTheme(light) = also.take() {
-            self.windows_light.set(light);
-            std::thread::spawn(move || system::theme::set_windows(light));
-        }
+        self.change(|s| pages::set_value(s, key, v));
         if key == "Language" {
             self.rebuild();
         }
@@ -1715,14 +1597,17 @@ impl SettingsWindow {
             return Ok(());
         };
         let s = self.settings.borrow().clone();
-        let light = self.windows_light.get();
         match item.row {
-            Row::Toggle(key) => self.set(
-                key,
-                f64::from(u8::from(pages::value(&s, key, light) == 0.0)),
-            ),
+            Row::Toggle(key) => {
+                let on = pages::value(&s, key) == 0.0;
+                self.set(key, f64::from(u8::from(on)));
+                // the only place where Windows is let to ask about the location: the weather turned on without a city
+                if key == "WeatherOn" && on && s.weather_city.trim().is_empty() {
+                    system::location::ask(|_| crate::weather::answered());
+                }
+            }
             Row::Choice(key, options) => {
-                let chosen = pages::value(&s, key, light) as usize;
+                let chosen = pages::value(&s, key) as usize;
                 let me = self.me.borrow().clone();
                 let items = options
                     .into_iter()
@@ -1781,7 +1666,6 @@ impl SettingsWindow {
                     open();
                 }
             }
-            Row::CheckUpdate => self.check_update(),
             Row::Calendars => {
                 // Outlook may take a moment (it may have to start): on a thread of its own
                 let (into, waker) = (self.calendars.clone(), self.window.waker());
@@ -1885,7 +1769,7 @@ impl SettingsWindow {
                 self.recording.set(Some(i));
                 keys::OPTIONS.record.store(true, Ordering::Relaxed);
             }
-            Row::Text(key) | Row::Time(key) if self.focus.get() != Focus::Row(i) => {
+            Row::Text(key) if self.focus.get() != Focus::Row(i) => {
                 let mut field = self.field.borrow_mut();
                 field.clear();
                 field.insert(&pages::text(&s, key));
@@ -2082,22 +1966,11 @@ impl SettingsWindow {
         self.focus.set(Focus::Nothing);
         let text = self.field.borrow().text().trim().to_string();
         self.field.borrow_mut().clear();
-        match self.item(i).map(|it| it.row) {
-            Some(Row::Text(key)) => {
-                let value = serde_json::Value::String(text);
-                self.change(|s| {
-                    s.set(key, &value);
-                });
-            }
-            Some(Row::Time(key)) => {
-                if let Some(time) = time_of(&text) {
-                    let value = serde_json::Value::String(time);
-                    self.change(|s| {
-                        s.set(key, &value);
-                    });
-                }
-            }
-            _ => {}
+        if let Some(Row::Text(key)) = self.item(i).map(|it| it.row) {
+            let value = serde_json::Value::String(text);
+            self.change(|s| {
+                s.set(key, &value);
+            });
         }
     }
 
@@ -2105,7 +1978,6 @@ impl SettingsWindow {
         match e {
             Event::Size | Event::Scale => self.resize()?,
             Event::Theme => {
-                self.windows_light.set(system::theme::windows_light());
                 self.redraw()?;
             }
             Event::Close => {
@@ -2235,15 +2107,6 @@ impl SettingsWindow {
             Event::Wake => {
                 self.offer_cities()?;
                 self.offer_calendars()?;
-                // "Check for updates" moved on (from its thread); the installer runs: the dock ends
-                let state = self
-                    .update_check
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .clone();
-                if state == Check::Done {
-                    ui::quit();
-                }
                 self.redraw()?;
             }
             _ => {}
@@ -2494,7 +2357,6 @@ fn control_place(gfx: &ui::Gfx, row: &Row, card: Rect, s: &Settings) -> Rect {
         }
         Row::Slider(..) => middle(298.0, BOX),
         Row::Text(_) => middle(260.0, BOX),
-        Row::Time(_) => middle(120.0, BOX),
         Row::Side(_) => middle(176.0, BOX),
         Row::Key(id) => {
             let name = pages::shortcut(&s.hotkeys, id)
@@ -2503,7 +2365,6 @@ fn control_place(gfx: &ui::Gfx, row: &Row, card: Rect, s: &Settings) -> Rect {
             middle(BOX + 6.0 + key, BOX)
         }
         Row::Info(text) => middle(gfx.measure(text, BODY) + 2.0, 20.0),
-        Row::Later => middle(gfx.measure(t("Not available yet"), BODY) + 2.0, 20.0),
         Row::Quick(..) => middle(124.0, BOX),
         Row::Nav(_) => middle(20.0, BOX),
         Row::Item(List::Places, ..) => middle(100.0, BOX),
@@ -2529,7 +2390,6 @@ fn control_place(gfx: &ui::Gfx, row: &Row, card: Rect, s: &Settings) -> Rect {
         Row::Calendars => middle((gfx.measure(t("Choose…"), BODY) + 32.0).max(100.0), BOX),
         Row::NewSpace => middle((gfx.measure(t("Save"), BODY) + 32.0).max(100.0), BOX),
         Row::Guide => middle((gfx.measure(t("Open"), BODY) + 32.0).max(100.0), BOX),
-        Row::CheckUpdate => middle(420.0, BOX),
         Row::Space(_) | Row::OwnZones => {
             let parts = space_parts(gfx, Rect::default(), buttons_of(row));
             let w = parts.last().map_or(0.0, |b| b.x + b.w);
@@ -2540,15 +2400,6 @@ fn control_place(gfx: &ui::Gfx, row: &Row, card: Rect, s: &Settings) -> Rect {
             middle(160.0 + 6.0 + remove, BOX)
         }
         Row::Header | Row::Hint | Row::Gap => card,
-    }
-}
-
-/// The width of the button of "Check for updates" (none while it works).
-fn check_button(gfx: &ui::Gfx, label: &'static str) -> f32 {
-    if label.is_empty() {
-        0.0
-    } else {
-        (gfx.measure(t(label), BODY) + 32.0).max(100.0)
     }
 }
 
@@ -2577,13 +2428,6 @@ fn key_name(vk: u32) -> String {
 /// key, the media and launch keys).
 fn alone(vk: u32) -> bool {
     matches!(vk, 0x70..=0x87 | 0x13 | 0x91 | 0x2C | 0x5D | 0xA6..=0xB7)
-}
-
-/// "7:5" or "07:05" as "07:05"; None when it is not a time.
-fn time_of(text: &str) -> Option<String> {
-    let (h, m) = text.trim().split_once(':')?;
-    let (h, m): (u32, u32) = (h.trim().parse().ok()?, m.trim().parse().ok()?);
-    (h < 24 && m < 60).then(|| format!("{h:02}:{m:02}"))
 }
 
 /// The names of programs read from their files (once each: reading them is slow on a slow PC, also for the virus
@@ -2698,7 +2542,6 @@ fn facts(paths: &[String]) -> Facts {
         keyboards: h.keyboards,
         weather: crate::weather::tip(),
         outlook: h.outlook,
-        installed: crate::updater::installed_for().is_some(),
         legacy_gpu: h.legacy_gpu,
         mobile: h.mobile,
         tray_apps: vec![],
@@ -2710,12 +2553,6 @@ fn facts(paths: &[String]) -> Facts {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn times() {
-        assert_eq!(super::time_of("7:5").as_deref(), Some("07:05"));
-        assert_eq!(super::time_of("24:00"), None);
-        assert_eq!(super::time_of("x"), None);
-    }
 
     #[test]
     fn scroll_stays_on_the_page() {

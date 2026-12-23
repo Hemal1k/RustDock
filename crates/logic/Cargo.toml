@@ -4,5 +4,5 @@ version.workspace = true
 edition.workspace = true
 
 [features]
-# the names and the data folder of Rust Dock, which this build replaces
-production = []
+# the build that is released (the package of the Microsoft Store)
+store = []

@@ -265,6 +265,11 @@ impl Page {
         lines
     }
 
+    /// The status line opens the settings of the location.
+    fn leads_to_settings(&self) -> bool {
+        matches!(self.problem, Some(Problem::NoAccess | Problem::NoLocation))
+    }
+
     fn status_text(&self) -> String {
         match (self.radio, self.problem) {
             (Some(false), _) => t("Wi-Fi is turned off.").to_string(),
@@ -272,6 +277,11 @@ impl Page {
             (_, Some(Problem::NoAccess)) => format!(
                 "{} {}",
                 t("Windows does not allow scanning for Wi-Fi networks. Turn on location access for desktop apps (Settings → Privacy & security → Location), or use More Wi-Fi settings."),
+                t("Click to open the settings of the location.")
+            ),
+            (_, Some(Problem::NoLocation)) => format!(
+                "{} {}",
+                t("Windows lists the Wi-Fi networks only for apps that may use the location. Rust Dock does not ask for it here: allow it in the settings, or use More Wi-Fi settings."),
                 t("Click to open the settings of the location.")
             ),
             (_, Some(Problem::NoAdapter)) => t("No Wi-Fi adapter found.").to_string(),
@@ -395,7 +405,7 @@ impl Page {
             hot.is(Spot::Switch),
             c,
         );
-        let ink = if self.problem == Some(Problem::NoAccess) && hot.is(Spot::Status) {
+        let ink = if self.leads_to_settings() && hot.is(Spot::Status) {
             c.text
         } else {
             c.text2
@@ -524,7 +534,7 @@ impl Page {
         if inside(&f.switch.inset(-4.0)) {
             return Some(Spot::Switch);
         }
-        if inside(&f.status) && self.problem == Some(Problem::NoAccess) {
+        if inside(&f.status) && self.leads_to_settings() {
             return Some(Spot::Status);
         }
         if inside(&f.footer) {

@@ -10,7 +10,6 @@ use crate::spotlight::Spotlight;
 use crate::start::Start;
 use crate::status::{self, Language, Signs};
 use crate::tray::{Clicks, Items, Overflow, cursor};
-use crate::updater;
 use config::{Pin, Settings};
 use logic::text::{t, t1};
 use shell::fullscreen::{self, FullScreen};
@@ -729,17 +728,6 @@ struct Layers {
 }
 
 /// The notification area in place of the one of Windows.
-/// The own updates: what a check found, what came from its thread, when the next check is due, what the update does
-/// now ("Downloading Rust Dock 2.0.1…") and whether the installer runs (the dock ends).
-#[derive(Default)]
-pub struct OwnUpdate {
-    found: RefCell<Option<crate::updater::Release>>,
-    came: std::sync::Arc<std::sync::Mutex<Option<Option<crate::updater::Release>>>>,
-    due: RefCell<Option<Instant>>,
-    busy: std::sync::Arc<std::sync::Mutex<String>>,
-    quit: std::sync::Arc<AtomicBool>,
-}
-
 pub struct TrayParts {
     pub tray: Rc<Tray>,
     overflow: Rc<Overflow>,
@@ -788,7 +776,6 @@ pub struct Dock {
     /// Asks for a name.
     prompt: Rc<crate::prompt::Prompt>,
     /// Light and dark Windows by the sun or at own times.
-    theme: crate::theme_schedule::ThemeSchedule,
     /// The Win key and its shortcuts, while the dock is in place of the taskbar.
     keys: Option<Hook>,
     tasks: Tasks,
@@ -806,8 +793,6 @@ pub struct Dock {
     desks: RefCell<shell::virtual_desktops::Desktops>,
     /// The clock the notifications of Windows went to last.
     toast_anchor: Cell<Option<shell::toasts::Anchor>>,
-    /// The own updates of the production build.
-    own_update: OwnUpdate,
     /// Restart or Shut down of the search after its first Enter, and when.
     quick_armed: RefCell<Option<(String, Instant)>>,
     /// The weather among the status icons, and what a reading brings (from its thread).
@@ -1012,7 +997,6 @@ impl Dock {
             menu_closed: Cell::default(),
             last_down: Cell::default(),
             spotlight: Spotlight::new(ui, start.clone())?,
-            theme: crate::theme_schedule::ThemeSchedule::start(),
             settings_window: crate::settings::window::SettingsWindow::new(ui)?,
             guide: crate::guide::Guide::new(ui)?,
             prompt: crate::prompt::Prompt::new(ui)?,
@@ -1028,7 +1012,6 @@ impl Dock {
             seconds: RefCell::default(),
             desks: RefCell::new(shell::virtual_desktops::read()),
             quick_armed: RefCell::default(),
-            own_update: OwnUpdate::default(),
             toast_anchor: Cell::default(),
             weather: RefCell::default(),
             weather_came: WeatherCame::default(),
@@ -1254,7 +1237,6 @@ impl Dock {
         }
         dock.apply_look();
         dock.apply_zones();
-        dock.theme.apply(&dock.look().settings);
         // shown once the state was read (the badge at the clock, the status icons) and the tray icons came: not drawn
         // first shorter and a moment later longer (see `FIRST`)
         dock.build()?;
@@ -1488,7 +1470,6 @@ impl Dock {
         *self.look.borrow_mut() = Rc::new(new);
         self.apply_zones();
         self.apply_look();
-        self.theme.apply(&self.look().settings);
         apply_keys(&self.look().settings);
         // the icons of the notification area: switched off or some of them hidden for good
         self.read_tray(self.window.scale());
@@ -1729,127 +1710,12 @@ impl Dock {
         shell::toasts::apply(place, anchor);
     }
 
-    /// The own updates: only the production build; the first look 30 s after the start, then as often as chosen. A found version shows among the signs; with "Install
-    /// updates automatically" an installed dock installs it at once.
-    fn watch_own_update(&self) -> Result<()> {
-        if !logic::brand::PRODUCTION {
-            return Ok(());
-        }
-        let u = &self.own_update;
-        // the installer runs: the dock ends, the installer starts it again
-        if u.quit.load(Ordering::Relaxed) {
-            quit();
-            return Ok(());
-        }
-        let came = u.came.lock().unwrap_or_else(PoisonError::into_inner).take();
-        let s = self.look().settings.clone();
-        if let Some(release) = came {
-            // a release whose files are still being attached is asked for again in 10 minutes
-            if release.as_ref().is_some_and(updater::coming) {
-                u.due
-                    .replace(Some(Instant::now() + Duration::from_secs(600)));
-            }
-            let offered = release.filter(|r| updater::offered(r, &s.skipped_update, true));
-            u.found.replace(offered.clone());
-            self.update_status()?;
-            if let Some(r) = offered
-                && s.install_updates
-                && updater::installed_for().is_some()
-            {
-                self.install_own_update(r, false);
-            }
-        }
-        let now = Instant::now();
-        let due = *u.due.borrow();
-        let due = due.unwrap_or_else(|| {
-            updater::delete_old_downloads();
-            let first = now + Duration::from_secs(30);
-            u.due.replace(Some(first));
-            first
-        });
-        if now < due {
-            return Ok(());
-        }
-        u.due.replace(Some(now + updater::EVERY));
-        if !s.check_updates {
-            if u.found.replace(None).is_some() {
-                self.update_status()?;
-            }
-            return Ok(());
-        }
-        let into = u.came.clone();
-        std::thread::spawn(move || {
-            *into.lock().unwrap_or_else(PoisonError::into_inner) = Some(updater::check());
-        });
-        Ok(())
-    }
-
-    /// Downloads and runs the installer in the background (a portable dock: the page of the release).
-    fn install_own_update(&self, release: updater::Release, by_user: bool) {
-        let u = &self.own_update;
-        let (busy, quit) = (u.busy.clone(), u.quit.clone());
-        std::thread::spawn(move || {
-            let show = |text: String| *busy.lock().unwrap_or_else(PoisonError::into_inner) = text;
-            if updater::install(&release, &show, by_user) {
-                quit.store(true, Ordering::Relaxed);
-            }
-        });
-    }
-
     /// The menus of the signs among the status icons: the waiting updates and Windows Security, as by their icons.
-    /// The menu of a status sign with one of its own (the shield, the updates of
-    /// Windows, the new versions of the apps).
     fn status_menu(&self, only: status::Special) -> Vec<MenuItem> {
         use status::Special;
         let now = self.watch.last();
         let s = &self.look().settings;
         let mut items = vec![];
-        // a new version of the dock itself (the production build)
-        let own = self
-            .own_update
-            .found
-            .borrow()
-            .clone()
-            .filter(|_| only == Special::AppUpdate);
-        if let Some(r) = own {
-            let busy = self
-                .own_update
-                .busy
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .clone();
-            if busy.is_empty() {
-                let me = self.me.get().cloned();
-                let install = r.clone();
-                let text = if updater::installed_for().is_some() {
-                    t1("Install Rust Dock {0}", r.version_text())
-                } else {
-                    t1("Download Rust Dock {0}", r.version_text())
-                };
-                items.push(MenuItem::new('\u{E896}', text, move || {
-                    if let Some(d) = me.as_ref().and_then(Weak::upgrade) {
-                        d.install_own_update(install.clone(), true);
-                    }
-                }));
-                let me = self.me.get().cloned();
-                let skipped = r.version_text();
-                items.push(MenuItem::new(
-                    '\u{E711}',
-                    t("Skip this version"),
-                    move || {
-                        if let Some(d) = me.as_ref().and_then(Weak::upgrade) {
-                            let skipped = skipped.clone();
-                            let _ = d.change_settings(|s| s.skipped_update = skipped);
-                            d.own_update.found.replace(None);
-                            let _ = d.update_status();
-                        }
-                    },
-                ));
-            } else {
-                items.push(MenuItem::new('\u{E896}', busy, || {}));
-            }
-            items.push(MenuItem::line());
-        }
         if s.show_status_signs && now.update_restart && only == Special::Update {
             if !items.is_empty() {
                 items.push(MenuItem::line());
@@ -1930,13 +1796,6 @@ impl Dock {
             .as_ref()
             .and_then(|w| Some((w.glyph?, w.text.clone())));
         now.shield = self.shield(&now);
-        now.app_updates = self
-            .own_update
-            .found
-            .borrow()
-            .iter()
-            .map(|r| format!("Rust Dock {}", r.version_text()))
-            .collect();
         // a drive came or went: the button comes or goes
         let drives = now.removable.clone();
         if self.removable.replace(drives) != now.removable {
@@ -2510,12 +2369,12 @@ impl Dock {
     }
 
     /// Every second: the weather is read when the city changed (and stayed for 1.5 s: it changes letter by letter) and
-    /// every 30 minutes; off, it goes away.
+    /// every 30 minutes; off, it goes away. Without a city it is the weather where the PC is.
     fn tick_weather(&self) {
         let s = self.look().settings.clone();
         let city = s.weather_city.trim().to_string();
         let mut w = self.weather.borrow_mut();
-        if !s.weather_on || city.is_empty() {
+        if !s.weather_on {
             let had = w.now.take().is_some();
             *w = WeatherState::default();
             drop(w);
@@ -2528,9 +2387,11 @@ impl Dock {
             return;
         }
         let place = if w.city == city {
-            let due =
-                w.at.is_none_or(|at| at.elapsed() >= Duration::from_secs(30 * 60));
-            if !due {
+            // no location yet: looked at again soon, the user may allow it in Windows meanwhile
+            let lost = city.is_empty() && w.now.as_ref().is_some_and(|n| n.glyph.is_none());
+            let every = Duration::from_secs(if lost { 60 } else { 30 * 60 });
+            let due = w.at.is_none_or(|at| at.elapsed() >= every);
+            if !due && !(city.is_empty() && crate::weather::take_answered()) {
                 return;
             }
             w.place.clone()
@@ -2553,6 +2414,8 @@ impl Dock {
         std::thread::spawn(move || {
             let place = place.or_else(|| crate::weather::place_of(&city));
             let now = match &place {
+                // the PC may move: found again every time
+                _ if city.is_empty() => crate::weather::here(),
                 Some(p) => crate::weather::now(&city, p),
                 None => crate::weather::not_found(&city),
             };
@@ -5210,7 +5073,7 @@ impl Dock {
                 self.start
                     .watch_clipboard(self.look().settings.search_clipboard);
                 // right after sign-in Windows may give a wrong icon for a while (File Explorer as a plain window
-                // picture), kept until a restart: the icons are read again once, a minute after the start (1.2.0)
+                // picture), kept until a restart: the icons are read again once, a minute after the start
                 if tick == 60 {
                     check("tick", self.read_icons_again());
                 }
@@ -5237,7 +5100,6 @@ impl Dock {
                     self.start_warm
                         .set(self.start.warm(self.start_point(), &settings));
                 }
-                check("tick", self.watch_own_update());
                 self.apply_toasts();
                 // windows Windows moved only for the dock go back; no outline around the windows when it is off
                 shell::window_places::apply(true, !self.look().settings.dock_outline);
