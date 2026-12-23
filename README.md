@@ -1,24 +1,35 @@
 # <img src="assets/RustDock.png" width="40" height="40" alt=""> Rust Dock
 
-[![Latest release](https://img.shields.io/github/v/release/Hemal1k/RustDock?label=release)](https://github.com/Hemal1k/RustDock/releases/latest) [![Downloads](https://img.shields.io/github/downloads/Hemal1k/RustDock/total)](https://github.com/Hemal1k/RustDock/releases) [![License: MIT](https://img.shields.io/github/license/Hemal1k/RustDock)](LICENSE) ![Windows 10 / 11](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)
+[![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-Rust%20Dock-0078D4)](https://apps.microsoft.com/detail/9PCBKVST3TQ8) [![License: MIT](https://img.shields.io/github/license/Hemal1k/RustDock)](LICENSE) ![Windows 11](https://img.shields.io/badge/Windows-11-0078D4)
 
 A modern replacement for the Windows taskbar. Your apps sit in a dock next to the notification area, status icons and the clock, and Rust Dock adds its own Start menu, control center, calendar and window manager. Written in Rust: one small, fast program, nothing else to install.
 
-**[Download](https://github.com/Hemal1k/RustDock/releases/latest)** · [Report a problem](https://github.com/Hemal1k/RustDock/issues)
+**[Get it from the Microsoft Store](https://apps.microsoft.com/detail/9PCBKVST3TQ8)** · [Report a problem](https://github.com/Hemal1k/RustDock/issues)
 
 ![Rust Dock](.github/screenshot.png)
 
-> The downloads are not code-signed, so Windows SmartScreen may warn the first time (More info → Run anyway). Each release has `SHA256SUMS.txt` to check them.
-
 ## Download
+
+<a href="https://apps.microsoft.com/detail/9PCBKVST3TQ8"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get it from Microsoft"></a>
+
+Rust Dock is free in the [Microsoft Store](https://apps.microsoft.com/detail/9PCBKVST3TQ8), for Windows 11 (x64). The Store installs it and keeps it up to date.
+**New versions come out only there.**
+
+### Windows 10 and ARM64
+
+[Version 3.0.3](https://github.com/Hemal1k/RustDock/releases/tag/v3.0.3) is the last one on GitHub and stays available, without
+further updates. It runs on Windows 10 2004 or newer and Windows 11, x64 and ARM64.
 
 | File | For |
 |---|---|
-| `RustDock-Setup.exe` | The installer – just for you (no administrator) or for all users (Program Files), x64 or ARM64. It installs over an earlier Rust Dock and keeps its settings. New versions are found and installed by the app itself. |
-| `RustDock-Portable.exe` | Just the program for x64; run it from any folder. The app tells you about a new version; you download it by hand. |
+| `RustDock-Setup.exe` | The installer – just for you (no administrator) or for all users (Program Files), x64 or ARM64. |
+| `RustDock-Portable.exe` | Just the program for x64; run it from any folder. |
 | `RustDock-Portable-arm64.exe` | The same for Windows on ARM. |
 
-Requirements: Windows 10 2004 or newer / Windows 11, x64 or ARM64. No runtime to install.
+These files are not code-signed, so Windows SmartScreen may warn the first time (More info → Run anyway). `SHA256SUMS.txt` is
+there to check them.
+
+**Moving from GitHub to the Store:** uninstall the GitHub version first, so that two docks do not run at once.
 
 ## Features
 
@@ -32,7 +43,7 @@ Requirements: Windows 10 2004 or newer / Windows 11, x64 or ARM64. No runtime to
 - **Calendar** with the notifications of Windows and the events of Outlook or an internet calendar.
 - **Window manager**: zones, always on top, workspaces, rules for apps.
 - **Keyboard shortcuts** for every action; settings with search and export / import.
-- **English and Czech** – follows the language of Windows, or set it in Settings → General. The installer is in English and Czech too.
+- **English and Czech** – follows the language of Windows, or set it in Settings → General.
 
 Settings are in `%LocalAppData%\RustDock`.
 
@@ -40,11 +51,13 @@ Settings are in `%LocalAppData%\RustDock`.
 
 Rust Dock connects to the internet only for these:
 
-- **Updates** – the GitHub API (`api.github.com`) for a newer release, when looking for updates is on (or on Check now), and GitHub for the download.
-- **Weather** (off by default) – [Open-Meteo](https://open-meteo.com): the name of the city for the search, then its coordinates for the weather.
+- **Updates** – only the version from GitHub: the GitHub API (`api.github.com`) for a newer release, when looking for updates is on (or on Check now), and GitHub for the download. The Store version is updated by the Store.
+- **Weather** (off by default) – [Open-Meteo](https://open-meteo.com): the name of the city for the search, then its coordinates for the weather. Without a city the Store version uses your location, rounded to about 1 km, when you allow it.
 - **Currency conversion** – when you convert a currency in the search: the daily exchange rates of the European Central Bank (`ecb.europa.eu`), at most every 12 hours.
 - **Internet calendar** – only the `.ics` address you enter.
 - **Web pages pinned to the dock** – when you drop a web address on the dock: that page and its icon (`favicon.ico`), for the icon of the pin.
+
+More in the [Privacy Policy](PRIVACY.md).
 
 ## Building
 
