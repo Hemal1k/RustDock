@@ -9,11 +9,11 @@
 use crate::programs;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
-use windows::Win32::Foundation::{HWND, RECT};
-use windows::Win32::Graphics::Gdi::{HMONITOR, MONITOR_DEFAULTTONULL, MonitorFromWindow};
-use windows::Win32::UI::Shell::{
-    QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState,
+use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Gdi::{
+    HMONITOR, MONITOR_DEFAULTTONULL, MonitorFromPoint, MonitorFromWindow,
 };
+use windows::Win32::UI::Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const SETTLE: Duration = Duration::from_millis(1500);
@@ -44,6 +44,38 @@ enum Kind {
     Overlay,
     /// Start, search and Win+Tab of Windows: the dock comes with them at once.
     Start,
+}
+
+fn window_rect(h: HWND) -> Option<RECT> {
+    let mut r = RECT::default();
+    // SAFETY: a local struct; a window that is gone fails.
+    unsafe { GetWindowRect(h, &mut r) }.ok().map(|()| r)
+}
+
+/// The window covers the monitor.
+fn full(h: HWND, bounds: RECT) -> bool {
+    let caption = style(h, GWL_STYLE) & WS_CAPTION.0 == WS_CAPTION.0;
+    // SAFETY: a plain call.
+    let zoomed = unsafe { IsZoomed(h) }.as_bool();
+    window_rect(h).is_some_and(|r| covers(r, bounds, caption, zoomed))
+}
+
+/// Windows keeps it shown but nobody sees it (another desktop, a suspended Store app).
+fn cloaked(h: HWND) -> bool {
+    use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+    let mut on = 0u32;
+    // SAFETY: a local value with its size.
+    let r = unsafe { DwmGetWindowAttribute(h, DWMWA_CLOAKED, (&raw mut on).cast(), 4) };
+    r.is_ok() && on != 0
+}
+
+/// An ordinary window that can be seen: not minimized, not one of the shell or of the dock, not an overlay the mouse
+/// goes through.
+fn seen(h: HWND) -> bool {
+    // SAFETY: plain calls.
+    let shown = unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() };
+    let over = WS_EX_TOOLWINDOW.0 | WS_EX_TRANSPARENT.0 | WS_EX_NOACTIVATE.0;
+    shown && style(h, GWL_EXSTYLE) & over == 0 && !cloaked(h) && !is_shell_or_own(h)
 }
 
 fn class(h: HWND) -> String {
@@ -152,6 +184,30 @@ impl FullScreen {
         kind
     }
 
+    /// The keyboard went to another monitor: the window that was full screen here still is, nothing lies over it.
+    fn stays(&self, monitor: HMONITOR, bounds: RECT) -> bool {
+        let window = HWND(self.window as _);
+        if self.window == 0 || !seen(window) || !full(window, bounds) {
+            return false;
+        }
+        let mut above = window;
+        for _ in 0..1000 {
+            // SAFETY: plain calls; a window that is gone ends the walk.
+            match unsafe { GetWindow(above, GW_HWNDPREV) } {
+                Ok(h) if !h.is_invalid() => above = h,
+                _ => return true,
+            }
+            let desktop = matches!(class(above).as_str(), "Progman" | "WorkerW");
+            // SAFETY: plain calls.
+            let here = || unsafe { MonitorFromWindow(above, MONITOR_DEFAULTTONULL) } == monitor;
+            // Win+D lifts the desktop over it
+            if desktop && unsafe { IsWindowVisible(above) }.as_bool() || seen(above) && here() {
+                return false;
+            }
+        }
+        true
+    }
+
     /// None: an overlay is in front for a moment, nothing changes.
     fn raw(&mut self, monitor: HMONITOR, bounds: RECT) -> Option<Raw> {
         // SAFETY: plain calls.
@@ -160,10 +216,26 @@ impl FullScreen {
             // the full-screen app closed
             return Some(Raw::OffNow);
         }
-        if !front.is_invalid() && matches!(class(front).as_str(), "Progman" | "WorkerW") {
+        let mut on = unsafe { MonitorFromWindow(front, MONITOR_DEFAULTTONULL) };
+        let desktop = !front.is_invalid() && matches!(class(front).as_str(), "Progman" | "WorkerW");
+        if desktop {
+            // the desktop lies over all monitors: the one clicked
+            let mut at = POINT::default();
+            // SAFETY: a local struct.
+            if unsafe { GetCursorPos(&mut at) }.is_ok() {
+                on = unsafe { MonitorFromPoint(at, MONITOR_DEFAULTTONULL) };
+            }
+        }
+        if !front.is_invalid()
+            && on != monitor
+            && (desktop || !is_shell_or_own(front))
+            && self.stays(monitor, bounds)
+        {
+            return Some(Raw::On);
+        }
+        if desktop {
             return Some(Raw::OffNow);
         }
-        let on = unsafe { MonitorFromWindow(front, MONITOR_DEFAULTTONULL) };
         if front.is_invalid() || on != monitor || is_shell_or_own(front) {
             return Some(Raw::Off);
         }
@@ -175,12 +247,6 @@ impl FullScreen {
             }
             Kind::App => {}
         }
-        // SAFETY: a local value.
-        if let Ok(state) = unsafe { SHQueryUserNotificationState() }
-            && (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE)
-        {
-            return Some(Raw::On);
-        }
         // SAFETY: plain calls.
         if unsafe { IsIconic(front) }.as_bool() {
             return Some(if front.0 as isize == self.window {
@@ -189,14 +255,15 @@ impl FullScreen {
                 Raw::Off
             });
         }
-        let mut r = RECT::default();
-        // SAFETY: a local struct.
-        unsafe { GetWindowRect(front, &mut r) }.ok()?;
-        let caption = style(front, GWL_STYLE) & WS_CAPTION.0 == WS_CAPTION.0;
+        let r = window_rect(front)?;
+        // a game that has the screen for itself may keep the frame of its window
         // SAFETY: a plain call.
-        let zoomed = unsafe { IsZoomed(front) }.as_bool();
-        let full = covers(r, bounds, caption, zoomed);
-        if full {
+        let exclusive = || {
+            covers(r, bounds, false, false)
+                && unsafe { SHQueryUserNotificationState() }
+                    .is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN)
+        };
+        if full(front, bounds) || exclusive() {
             self.window = front.0 as isize;
             return Some(Raw::On);
         }

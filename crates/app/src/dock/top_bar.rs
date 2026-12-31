@@ -186,6 +186,8 @@ pub struct TopBar {
     /// The last click on an empty place, for a double click.
     last_click: Cell<Option<(Instant, f32)>>,
     shown: Cell<bool>,
+    /// What was drawn last, see `refresh`.
+    drawn: RefCell<Option<(String, Rc<Items>)>>,
 }
 
 impl TopBar {
@@ -218,6 +220,7 @@ impl TopBar {
             media_came: Arc::default(),
             ticks: Cell::default(),
             shown: Cell::new(true),
+            drawn: RefCell::default(),
         });
         *bar.me.borrow_mut() = Rc::downgrade(&bar);
         let weak: Weak<dyn Handler> = Rc::downgrade(&bar) as Weak<TopBar>;
@@ -272,6 +275,20 @@ impl TopBar {
         self.redraw()
     }
 
+    /// Each second: drawn again only when something on it changed, and not while nobody sees it.
+    fn refresh(&self) -> Result<()> {
+        let Some(d) = self.dock().filter(|_| self.shown.get()) else {
+            return Ok(());
+        };
+        let view = self.view(&d);
+        let same = self
+            .drawn
+            .borrow()
+            .as_ref()
+            .is_some_and(|(s, items)| *s == said(&view) && Rc::ptr_eq(items, &view.items));
+        if same { Ok(()) } else { self.redraw() }
+    }
+
     /// Draws the whole bar again (it is small: one layer).
     pub fn redraw(&self) -> Result<()> {
         let Some(d) = self.dock() else {
@@ -285,6 +302,7 @@ impl TopBar {
         let c = ui.palette();
         let (w, h) = self.window.client_size();
         let view = self.view(&d);
+        self.drawn.replace(Some((said(&view), view.items.clone())));
         let (parts, hits) = lay_out(&view, ui.gfx(), w, h);
         *self.parts.borrow_mut() = parts;
         *self.hits.borrow_mut() = hits;
@@ -1202,7 +1220,7 @@ impl TopBar {
                         self.read_media();
                     }
                 }
-                self.redraw()?;
+                self.refresh()?;
             }
             Event::Wake => self.take_media()?,
             Event::Timer(FADE_TIMER) => self.redraw()?,
@@ -1245,6 +1263,25 @@ pub struct View {
     pub media: Option<(String, bool)>,
     /// The lighter drawing is on (by hand, on battery, or with an old graphics driver).
     pub lighter: bool,
+}
+
+/// Everything the bar shows in one text (but the icons of the notification area), to know whether it changed.
+fn said(v: &View) -> String {
+    let (time, date) = clock_texts(&v.settings);
+    format!(
+        "{time}|{date}|{}|{:?}|{:?}|{:?}|{}|{}|{}|{}|{:?}|{:?}|{}",
+        v.arrow,
+        v.signs,
+        v.language,
+        v.badge,
+        v.quiet,
+        v.app,
+        v.keys,
+        v.monitor,
+        v.desks,
+        v.media,
+        v.lighter,
+    )
 }
 
 /// The width of a part, 0 when it is not shown.
