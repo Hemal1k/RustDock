@@ -179,7 +179,7 @@ fn with_state(work: impl FnOnce(&mut State)) {
 /// test copy (None: nothing is written); the released build: `Logs` beside `Config`.
 pub fn apply(on: bool, folder: Option<&std::path::Path>) {
     let logs = folder.map(|f| match f.parent() {
-        Some(data) if logic::brand::STORE => data.join("Logs"),
+        Some(data) if logic::brand::RELEASED => data.join("Logs"),
         _ => f.join("Logs"),
     });
     {

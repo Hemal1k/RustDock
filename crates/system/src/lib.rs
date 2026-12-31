@@ -21,6 +21,7 @@ pub mod quiet;
 pub mod radios;
 pub mod security;
 pub mod sound;
+pub mod theme;
 pub mod updates;
 pub mod vpn;
 pub mod web;
@@ -169,6 +170,8 @@ pub struct Status {
     pub antivirus: Option<security::Antivirus>,
     /// The state of the shield of Windows Security (0 well … 3 no antivirus); the dock fills it in from the tray icon.
     pub shield: Option<u8>,
+    /// A new version of the dock itself ("2.7.0"); the dock fills it in.
+    pub app_update: Option<String>,
     /// The name of the VPN connection that is up.
     pub vpn: Option<String>,
     /// USB sticks, cards and outer disks connected now.
@@ -320,6 +323,7 @@ fn read_again(
                 update_restart: updates::update_pending(),
                 antivirus: security::antivirus(),
                 shield: None,
+                app_update: None,
                 vpn: vpn::active(&vpn::profiles()),
                 removable: drives::now(),
             };

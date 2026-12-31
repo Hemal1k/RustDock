@@ -81,9 +81,11 @@ fn off_by_policy() -> bool {
     r.is_ok() && value != 0
 }
 
-/// The adapter. Never brings up the question of Windows about the location: without the location there is no list.
+/// The adapter. The package of the Store never brings up the question of Windows about the location: without the location
+/// there is no list. The edition of GitHub lets Windows ask, once, when the list is opened.
 fn adapter() -> Result<WiFiAdapter, Problem> {
-    if matches!(location::access(), Access::NotAsked | Access::Denied) {
+    let access = location::access();
+    if access == Access::Denied || (logic::brand::STORE && access == Access::NotAsked) {
         return Err(if off_by_policy() {
             Problem::NoAccessByPolicy
         } else {

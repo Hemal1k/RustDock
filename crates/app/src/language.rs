@@ -62,7 +62,7 @@ pub fn changed(language: i32) {
 
 /// Written into the file (the released build only).
 fn write(language: i32) {
-    if !logic::brand::STORE || shared() == Some(language) {
+    if !logic::brand::RELEASED || shared() == Some(language) {
         return;
     }
     let Some(f) = file() else {

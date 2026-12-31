@@ -2,10 +2,31 @@
 //! folder of its exe and its test data (`testdata\config`), and the two never run at once (the same mutex lets only one
 //! start).
 
-/// The build that is released (`--features store`): the package of the Microsoft Store (`store/`). It uses the real data
-/// folder; the Store updates it, its StartupTask starts it at sign-in, and "Pin to Rust Dock Start" of Explorer comes
-/// from its menu extension (`crates/menu`).
+/// The edition of the Microsoft Store (`--features store`, see `store/`). The Store updates it, its StartupTask starts it
+/// at sign-in, and "Pin to Rust Dock Start" of Explorer comes from its menu extension (`crates/menu`). It leaves out what
+/// a package may not do: switching Night light and the light and dark mode of Windows.
 pub const STORE: bool = cfg!(feature = "store");
+
+/// The edition of GitHub (`--features github`, see `installer/`): it updates itself from the releases of the project, and
+/// starts at sign-in through the Run value of the user.
+pub const GITHUB: bool = cfg!(feature = "github");
+
+#[cfg(all(feature = "store", feature = "github"))]
+compile_error!("one edition at a time: store or github");
+
+/// A released build of either edition: it uses the real data folder, which the two share, and always takes the place of
+/// the taskbar.
+pub const RELEASED: bool = STORE || GITHUB;
+
+/// The version as the user sees it, with the edition.
+pub fn version(number: &str) -> String {
+    let edition = match (STORE, GITHUB) {
+        (true, _) => "Microsoft Store",
+        (_, true) => "GitHub",
+        _ => "test",
+    };
+    format!("{number} ({edition})")
+}
 
 /// The name in titles, logs and texts.
 pub const NAME: &str = "Rust Dock";
@@ -13,7 +34,7 @@ pub const NAME: &str = "Rust Dock";
 /// The mutex of the running dock, also of the installed one: one dock at a time.
 pub const MUTEX: &str = "RustDock_SingleInstance";
 
-/// The app id of its notifications.
+/// The app id of its notifications; the shortcut of the installer in Start carries it too.
 pub const APP_ID: &str = if STORE {
     // the package family name of store/AppxManifest.xml and its application
     "Hemalik.RustDock_wxh6dje7d7y2w!RustDock"

@@ -1,11 +1,13 @@
-//! A notification of Windows under the app id of the dock (its name and icon come from the package): the
+//! A notification of Windows under the app id of the dock (its name and icon come from the package, in the
+//! edition of GitHub from the registry and the shortcut in Start): the
 //! balloons of the icons of the notification area become notifications, so their message is not lost (asked
 //! 2026-12-06: Rust Dock takes them and shows nothing).
 
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
 use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
-use windows::core::HSTRING;
+use windows::core::{HSTRING, w};
 
 pub const APP_ID: &str = logic::brand::APP_ID;
 
@@ -90,10 +92,33 @@ pub fn toast(title: &str, text: &str, app: &str, program: &str) -> bool {
     own.is_some() || toast_of_dock(title, text, app)
 }
 
+/// The name of the dock for its notifications outside a package, written once.
+fn register() {
+    static DONE: std::sync::Once = std::sync::Once::new();
+    DONE.call_once(|| {
+        let key = HSTRING::from(format!(r"Software\Classes\AppUserModelId\{APP_ID}"));
+        let name: Vec<u16> = logic::brand::NAME.encode_utf16().chain([0]).collect();
+        // SAFETY: the value passes its size in bytes with the closing 0.
+        let _ = unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                &key,
+                w!("DisplayName"),
+                REG_SZ.0,
+                Some(name.as_ptr().cast()),
+                (name.len() * 2) as u32,
+            )
+        };
+    });
+}
+
 fn show(id: &str, xml: &str) -> windows::core::Result<()> {
     // SAFETY: WinRT for this thread; "already initialized" (also in another mode) is fine.
     unsafe {
         let _ = RoInitialize(RO_INIT_MULTITHREADED);
+    }
+    if logic::brand::GITHUB && id == APP_ID {
+        register();
     }
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(xml))?;

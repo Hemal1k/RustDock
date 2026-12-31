@@ -4,5 +4,6 @@ version.workspace = true
 edition.workspace = true
 
 [features]
-# the build that is released (the package of the Microsoft Store)
+# the released editions: the package of the Microsoft Store, and the one of GitHub
 store = []
+github = []

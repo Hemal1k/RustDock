@@ -714,3 +714,28 @@ Join	Připojit se
 15 minutes	15 minut
 Remind before an event	Upozornit před událostí
 A notification of Windows, with a button to join an online meeting	Oznámení Windows, u online schůzky s tlačítkem pro připojení
+Windows theme	Motiv Windows
+Sunrise and sunset	Východ a západ slunce
+Light from	Světlý od
+Dark from	Tmavý od
+Night light	Noční osvětlení
+Dark mode	Tmavý režim
+Updates	Aktualizace
+Check for updates automatically	Automaticky hledat aktualizace
+After the start and then every 12 hours	Po spuštění a pak každých 12 hodin
+Install updates automatically	Automaticky instalovat aktualizace
+In the background, without the window of the installer – the dock starts again by itself	Na pozadí, bez okna instalátoru – dok se pak sám znovu spustí
+Check for updates	Hledat aktualizace
+Check now	Zkontrolovat
+Checking…	Hledání…
+GitHub could not be reached.	GitHub není dostupný.
+Rust Dock is up to date.	Rust Dock je aktuální.
+Rust Dock {0} is being prepared, try again in a few minutes.	Rust Dock {0} se připravuje, zkuste to za pár minut.
+Rust Dock {0} is available.	Je dostupný Rust Dock {0}.
+Install	Nainstalovat
+Download	Stáhnout
+Install Rust Dock {0}	Nainstalovat Rust Dock {0}
+Download Rust Dock {0}	Stáhnout Rust Dock {0}
+Skip this version	Tuto verzi přeskočit
+Downloading Rust Dock {0}…	Stahování Rust Docku {0}…
+Installing Rust Dock {0}…	Instalace Rust Docku {0}…

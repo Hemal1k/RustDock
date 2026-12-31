@@ -26,7 +26,9 @@ mod settings_file;
 mod spotlight;
 mod start;
 mod status;
+mod theme_schedule;
 mod tray;
+mod updater;
 mod weather;
 mod weather_window;
 mod zone_editor;
@@ -70,6 +72,12 @@ struct Options {
     restarted: u32,
     /// Opens and closes the pop-ups in rounds, the memory goes into the log.
     cycle: bool,
+    /// The installer: the start at sign-in and the verb of Explorer point to this program (the edition of GitHub).
+    repair: bool,
+    /// The installer: the start at sign-in switched on or off, as ticked there (the edition of GitHub).
+    autostart: Option<bool>,
+    /// The uninstaller: the dock ends, the start at sign-in and the verb of Explorer go; the settings stay.
+    uninstall: bool,
 }
 
 fn options() -> Option<Options> {
@@ -82,6 +90,15 @@ fn options() -> Option<Options> {
         match a.as_str() {
             "--config" => o.config = Some(args.next()?.into()),
             "--exit" => o.exit = true,
+            "--repair" => o.repair = true,
+            "--autostart" => {
+                o.autostart = Some(match args.next()?.as_str() {
+                    "on" => true,
+                    "off" => false,
+                    _ => return None,
+                })
+            }
+            "--uninstall" => o.uninstall = true,
             "--open" => o.open = Some(open_arg(args.next().as_deref().unwrap_or("settings"))?),
             // the older forms
             "--search" => o.open = Some(open_arg("search")?),
@@ -96,11 +113,13 @@ fn options() -> Option<Options> {
             "--workspace" => o.workspace = Some(args.next()?),
             "--pin-start" => o.pin_start = Some(args.next()?),
             "--startup" => o.startup = true,
+            // started by the installer after an update: like the start at sign-in, nothing when a dock runs already
+            "--after-update" => o.startup = true,
             watchdog::RESTARTED => o.restarted = args.next()?.parse().ok()?,
             // tests only: never in a released build
-            #[cfg(not(feature = "store"))]
+            #[cfg(not(any(feature = "store", feature = "github")))]
             "--cycle" => o.cycle = true,
-            #[cfg(not(feature = "store"))]
+            #[cfg(not(any(feature = "store", feature = "github")))]
             "--simulate" => system::simulate(&args.next()?),
             "--measure" | "--timing" => {}
             // started again by the dock itself because its glass did not come (`Dock::check_glass`): not again
@@ -194,6 +213,13 @@ fn start(o: Options) -> Result<ExitCode> {
     }
     let folder = o.config.unwrap_or_else(config::data_folder);
     let (mut settings, pins) = load(&folder);
+    // the choice of the updates in the installer, once (the edition of GitHub)
+    #[cfg(not(feature = "store"))]
+    if let Some(save) = &save
+        && autostart::take_setup_choice(&mut settings.check_updates, &mut settings.install_updates)
+    {
+        let _ = store::write(&save.join("settings.json"), &settings.to_json());
+    }
     // the classic Outlook on this PC and no source of appointments yet: its calendar is shown, once (written only into
     // the test copy)
     if let Some(save) = &save
@@ -237,7 +263,7 @@ fn start(o: Options) -> Result<ExitCode> {
     if o.hide_taskbar || o.tray {
         // without its guard nothing is taken from Explorer
         let mut options = vec![];
-        if !logic::brand::STORE {
+        if !logic::brand::RELEASED {
             options.extend(o.hide_taskbar.then(|| "--hide-taskbar".to_string()));
             options.extend(o.tray.then(|| "--tray".to_string()));
         }
@@ -251,8 +277,16 @@ fn start(o: Options) -> Result<ExitCode> {
         Some(folder) => folder.join("gamemode.txt"),
         None => std::env::temp_dir().join(format!("{TITLE}-gamemode.txt")),
     };
+    #[cfg(not(feature = "store"))]
+    let verb = settings.replace_start_menu;
     let dock = Dock::new(&ui, settings, pins, &folder, save, o.monitor, taskbar)?;
     diag::mark("dock made");
+    // the edition of GitHub: the start at sign-in and "Pin to Rust Dock Start" of Explorer point to this program
+    #[cfg(not(feature = "store"))]
+    std::thread::spawn(move || {
+        autostart::take_over();
+        autostart::explorer_verb(verb);
+    });
     // busy background programs slowed down during full screen; they get their speed back at the end
     let _game = shell::game_mode::GameMode::start(game_file);
     if o.tray {
@@ -321,7 +355,7 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     };
     // the released build always takes the place of the taskbar and its notification area (no test switches)
-    if logic::brand::STORE {
+    if logic::brand::RELEASED {
         o.hide_taskbar = true;
         o.tray = true;
     }
@@ -329,6 +363,10 @@ fn main() -> ExitCode {
     #[cfg(feature = "store")]
     if started_by_task() {
         o.startup = true;
+    }
+    #[cfg(not(feature = "store"))]
+    if installer_step(&o) {
+        return ExitCode::SUCCESS;
     }
     if o.exit {
         ui::close_window(TITLE);
@@ -365,6 +403,35 @@ fn main() -> ExitCode {
         eprintln!("{e}");
         ExitCode::FAILURE
     })
+}
+
+/// The steps the installer asks for; true: that was all.
+#[cfg(not(feature = "store"))]
+fn installer_step(o: &Options) -> bool {
+    if let Some(on) = o.autostart {
+        autostart::set(on);
+    } else if o.repair {
+        let (settings, _) = load(&config::data_folder());
+        logic::text::set_czech(language::czech(
+            language::shared().unwrap_or(settings.language),
+        ));
+        autostart::take_over();
+        autostart::explorer_verb(settings.replace_start_menu);
+    } else if o.uninstall {
+        ui::close_window(TITLE);
+        autostart::set(false);
+        autostart::explorer_verb(false);
+        // the dock gives the taskbar back before the uninstaller removes its files (at most 5 s)
+        for _ in 0..50 {
+            if !runs(&HSTRING::from(logic::brand::MUTEX)) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    } else {
+        return false;
+    }
+    true
 }
 
 /// Started at sign-in by the StartupTask of the Store package.

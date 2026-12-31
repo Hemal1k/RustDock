@@ -12,10 +12,10 @@ pub use settings::{CALENDAR_NOTES_LEAST, Settings};
 
 use std::path::PathBuf;
 
-/// The folder of the settings: with the feature `store` the real one (`%LocalAppData%\RustDock\Config`),
+/// The folder of the settings: with the feature `store` or `github` the real one (`%LocalAppData%\RustDock\Config`),
 /// else the test copy.
 pub fn data_folder() -> PathBuf {
-    if cfg!(feature = "store")
+    if cfg!(any(feature = "store", feature = "github"))
         && let Some(local) = std::env::var_os("LOCALAPPDATA")
     {
         return PathBuf::from(local).join(r"RustDock\Config");

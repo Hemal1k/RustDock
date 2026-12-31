@@ -16,7 +16,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 /// Every part in its default order; what is not stored goes to the left (the first three) or the right. "desks",
 /// "monitor" and "media" are kept in their places but not shown yet.
-pub const IDS: [&str; 21] = [
+pub const IDS: [&str; 22] = [
     "system",
     "app",
     "desks",
@@ -32,6 +32,7 @@ pub const IDS: [&str; 21] = [
     "status",
     "clock",
     "desktop",
+    "w:night",
     "w:cast",
     "w:access",
     "w:display",
@@ -41,7 +42,8 @@ pub const IDS: [&str; 21] = [
 ];
 
 /// The widgets of the control center that can be on the bar, with their symbols and names.
-const WIDGETS: [(&str, char, &str); 6] = [
+const WIDGETS: [(&str, char, &str); 7] = [
+    ("night", '\u{E706}', "Night light"),
     ("cast", '\u{EC15}', "Cast"),
     ("access", '\u{E776}', "Accessibility"),
     ("display", '\u{E7F4}', "Monitors"),

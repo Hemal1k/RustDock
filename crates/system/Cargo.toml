@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+logic.workspace = true
 shell.workspace = true
 windows-collections.workspace = true
 windows-core.workspace = true
@@ -52,6 +53,8 @@ features = [
     "Devices_WiFi",
     "Security_Authorization_AppCapabilityAccess",
     "Security_Credentials",
+    "Security_Cryptography",
+    "Security_Cryptography_Core",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Media_Audio",

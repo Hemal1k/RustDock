@@ -8,9 +8,11 @@ name = "RustDock"
 path = "src/main.rs"
 
 [features]
-# the build that is released: the package of the Microsoft Store (see store/). Never on by default: tests and trial builds
-# keep to the test copy of the settings
+# the two editions that are released, never both and never on by default (tests and trial builds keep to the test copy of
+# the settings): the package of the Microsoft Store (see store/), and the one with its own installer and updates from
+# GitHub (see installer/ and release.ps1)
 store = ["logic/store", "config/store"]
+github = ["logic/github", "config/github"]
 
 [dependencies]
 config.workspace = true

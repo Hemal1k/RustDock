@@ -3,6 +3,7 @@
 
 use crate::items;
 use config::Settings;
+use logic::brand::{GITHUB, STORE};
 use logic::text::t;
 
 /// What the PC has; some rows are only for it.
@@ -15,6 +16,8 @@ pub struct Facts {
     /// More than one keyboard layout.
     pub keyboards: bool,
     pub outlook: bool,
+    /// Put here by its installer: it can update itself (the edition of GitHub).
+    pub installed: bool,
     pub legacy_gpu: bool,
     /// A modem for mobile data.
     pub mobile: bool,
@@ -41,6 +44,8 @@ pub enum Row {
     /// Key, lowest, highest, step, decimals shown, unit.
     Slider(&'static str, f64, f64, f64, usize, &'static str),
     Text(&'static str),
+    /// A time "HH:mm".
+    Time(&'static str),
     /// Two buttons Left and Right for a switch.
     Side(&'static str),
     /// A keyboard shortcut of `shell::keys::ACTIONS`.
@@ -77,12 +82,14 @@ pub enum Row {
     Calendars,
     /// "Open": the setup guide.
     Guide,
+    /// "Check now" with what it found ("Rust Dock 2.0.1 is available.") and then "Install" or "Download".
+    CheckUpdate,
 }
 
 /// The pages of Rust Dock on GitHub and in the Microsoft Store, and the licenses (`LICENSES`: the notices of the components).
 pub const LINKS: [(&str, &str); 4] = [
     ("GitHub", "https://github.com/Hemal1k/RustDock"),
-    ("What's new", STORE_PAGE),
+    ("What's new", NEWS),
     (
         "Report a problem",
         "https://github.com/Hemal1k/RustDock/issues",
@@ -90,8 +97,12 @@ pub const LINKS: [(&str, &str); 4] = [
     ("Licenses", LICENSES),
 ];
 
-/// The page of the product in the Store app, with what is new in the version.
-const STORE_PAGE: &str = "ms-windows-store://pdp/?ProductId=9PCBKVST3TQ8";
+/// What is new in the version: the page of the product in the Store app, or the releases on GitHub.
+const NEWS: &str = if STORE {
+    "ms-windows-store://pdp/?ProductId=9PCBKVST3TQ8"
+} else {
+    "https://github.com/Hemal1k/RustDock/releases"
+};
 
 /// Not an address: the button opens `ThirdPartyNotices.txt`.
 pub const LICENSES: &str = "licenses";
@@ -99,7 +110,7 @@ pub const LICENSES: &str = "licenses";
 /// The notices of the components (written by `notices.ps1`), also inside the exe.
 const NOTICES: &str = include_str!("../../../../assets/ThirdPartyNotices.txt");
 
-/// `ThirdPartyNotices.txt` of the package beside the exe; without it (a test build) a copy of the one in the exe in the
+/// `ThirdPartyNotices.txt` beside the exe; without it (a test build) a copy of the one in the exe in the
 /// temporary folder.
 pub fn open_licenses() {
     let beside = std::env::current_exe()
@@ -508,6 +519,14 @@ fn general(r: &mut Rows, f: &Facts) {
         .note = Some("At the clock, top right with the top bar");
     r.header("Colors and effects");
     r.choice("App theme", "ThemeMode", &["Automatic", "Light", "Dark"]);
+    if !STORE {
+        let os = ["Light", "Dark", "Sunrise and sunset", "Custom interval"];
+        r.choice("Windows theme", "OsTheme", &os);
+        r.add("Light from", None, Row::Time("OsThemeLightAt"))
+            .when(|s, _| s.os_theme_schedule == 2);
+        r.add("Dark from", None, Row::Time("OsThemeDarkAt"))
+            .when(|s, _| s.os_theme_schedule == 2);
+    }
     r.choice("Color palette", "AccentMode", &["Automatic", "Custom"]);
     r.add("Color", None, Row::Accent)
         .when(|s, _| s.accent_mode == 1);
@@ -847,7 +866,7 @@ fn quick(r: &mut Rows, f: &Facts) {
         r.add("", None, Row::Quick(false, n));
     }
     r.header("Quick options");
-    for n in 0..12 + usize::from(f.mobile) {
+    for n in 0..crate::control::TILE_COUNT + usize::from(f.mobile) {
         r.add("", None, Row::Quick(true, n));
     }
     r.keys("quick");
@@ -948,15 +967,34 @@ fn keys(r: &mut Rows) {
     }
 }
 
+/// Updates of the dock itself, on the About page: only the edition of GitHub, the Store updates its own.
+fn updates(r: &mut Rows) {
+    r.header("Updates");
+    let when = "After the start and then every 12 hours";
+    r.toggle(
+        "Check for updates automatically",
+        Some(when),
+        "CheckUpdates",
+    );
+    let quietly =
+        "In the background, without the window of the installer – the dock starts again by itself";
+    r.toggle(
+        "Install updates automatically",
+        Some(quietly),
+        "InstallUpdates",
+    )
+    .when(|s, f| s.check_updates && f.installed);
+    r.add("Check for updates", None, Row::CheckUpdate);
+}
+
 fn about(r: &mut Rows) {
     r.header("Rust Dock");
     r.add("Author", None, Row::Info("Hemalik".into()));
-    let version = if logic::brand::STORE {
-        env!("CARGO_PKG_VERSION").to_string()
-    } else {
-        format!("{} (test)", env!("CARGO_PKG_VERSION"))
-    };
+    let version = logic::brand::version(env!("CARGO_PKG_VERSION"));
     r.add("Version", None, Row::Info(version));
+    if GITHUB {
+        updates(r);
+    }
     r.header("Links");
     r.add("", None, Row::Links);
     r.header("Diagnostics");
@@ -987,7 +1025,8 @@ pub fn pages(f: &Facts) -> Vec<Page> {
 
 /// Choices of Rust Dock that are not stored: made of other keys.
 #[cfg(test)]
-pub(crate) const VIRTUAL: [&str; 8] = [
+pub(crate) const VIRTUAL: [&str; 9] = [
+    "OsTheme",
     "StartAtSignIn",
     "LowGraphicsChoice",
     "ZoneLayoutChoice",
@@ -1001,6 +1040,11 @@ pub(crate) const VIRTUAL: [&str; 8] = [
 /// The value of a row: the stored one, or one made of several (as the choices of Rust Dock that are not stored).
 pub fn value(s: &Settings, key: &str) -> f64 {
     match key {
+        "OsTheme" => match s.os_theme_schedule {
+            1 => 2.0,
+            2 => 3.0,
+            _ => f64::from(u8::from(!system::theme::windows_light())),
+        },
         "LowGraphicsChoice" => match (s.low_graphics_on, s.low_graphics_on_battery) {
             (true, _) => 1.0,
             (false, true) => 2.0,
@@ -1035,6 +1079,8 @@ pub fn set_value(s: &mut Settings, key: &str, v: f64) {
     let number = |n: i32| serde_json::Value::from(n);
     let n = v.round() as i32;
     match key {
+        // light or dark by hand: the window of the settings switches Windows
+        "OsTheme" => s.os_theme_schedule = (n - 1).max(0),
         "LowGraphicsChoice" => {
             s.low_graphics_on = n == 1;
             s.low_graphics_on_battery = n == 2;
@@ -1193,7 +1239,11 @@ mod tests {
         for p in pages(&facts()) {
             for item in &p.items {
                 let key = match &item.row {
-                    Row::Toggle(k) | Row::Choice(k, _) | Row::Text(k) | Row::Side(k) => k,
+                    Row::Toggle(k)
+                    | Row::Choice(k, _)
+                    | Row::Text(k)
+                    | Row::Time(k)
+                    | Row::Side(k) => k,
                     Row::Slider(k, ..) => k,
                     _ => continue,
                 };
@@ -1208,6 +1258,10 @@ mod tests {
     #[test]
     fn the_choices_that_are_not_stored() {
         let mut s = Settings::default();
+        set_value(&mut s, "OsTheme", 2.0);
+        assert_eq!((s.os_theme_schedule, value(&s, "OsTheme")), (1, 2.0));
+        set_value(&mut s, "OsTheme", 1.0);
+        assert_eq!(s.os_theme_schedule, 0);
         set_value(&mut s, "LowGraphicsChoice", 2.0);
         assert!(!s.low_graphics_on && s.low_graphics_on_battery);
         assert_eq!(value(&s, "LowGraphicsChoice"), 2.0);

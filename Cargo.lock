@@ -183,6 +183,7 @@ dependencies = [
 name = "system"
 version = "1.0.0"
 dependencies = [
+ "logic",
  "shell",
  "windows",
  "windows-collections",

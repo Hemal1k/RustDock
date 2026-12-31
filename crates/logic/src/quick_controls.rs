@@ -47,6 +47,7 @@ pub const ALL: &[Control] = &[
     c("bluetooth", "Bluetooth", '\u{E702}', Kind::Toggle, "bluetooth|bt", false),
     c("airplane", "Airplane mode", '\u{E709}', Kind::Toggle, "airplane|flight|letadlo|rezim v letadle", false),
     c("dnd", "Do not disturb", '\u{E708}', Kind::Toggle, "do not disturb|dnd|focus|notifications|nerusit|oznameni", false),
+    c("dark", "Dark mode", '\u{E793}', Kind::Toggle, "dark mode|dark|theme|light|tmavy rezim|tmavy|svetly|motiv", false),
     c("awake", "Sleep & shutdown", '\u{E7E8}', Kind::Toggle, "sleep and shutdown|spanek a vypnuti|spanek|sleep|scheduled shutdown|shutdown timer|planovane vypnuti|vypnuti|keep awake|awake|caffeine|no sleep|nespat|udrzet vzhuru|vzhuru", false),
     c("mic", "Mute the microphone", '\u{E720}', Kind::Toggle, "microphone|mic|mute|mikrofon|ztlumit", false),
     c("saver", "Battery saver", '\u{EBB4}', Kind::Toggle, "battery saver|energy saver|battery|uspora baterie|uspora energie|baterie", false),
@@ -75,9 +76,11 @@ pub fn finds(keywords: &str, text: &str) -> bool {
         })
 }
 
-/// The controls the text finds, in their order.
+/// The controls the text finds, in their order. The edition of the Store does not switch the mode of Windows.
 pub fn find(text: &str) -> Vec<&'static Control> {
-    ALL.iter().filter(|c| finds(c.keywords, text)).collect()
+    ALL.iter()
+        .filter(|c| finds(c.keywords, text) && !(crate::brand::STORE && c.id == "dark"))
+        .collect()
 }
 
 #[cfg(test)]
