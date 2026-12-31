@@ -663,6 +663,7 @@ pub fn watch_ui(window: isize) {
             loop {
                 std::thread::sleep(Duration::from_secs(1));
                 if !on() {
+                    std::thread::sleep(Duration::from_secs(9));
                     continue;
                 }
                 let at = Instant::now();

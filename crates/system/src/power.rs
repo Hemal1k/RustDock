@@ -97,6 +97,13 @@ pub fn keep_awake(on: bool) {
     unsafe { SetThreadExecutionState(state) };
 }
 
+/// Hibernation is on in Windows (`powercfg /h`).
+pub fn can_hibernate() -> bool {
+    let mut can = SYSTEM_POWER_CAPABILITIES::default();
+    // SAFETY: a local struct.
+    unsafe { GetPwrCapabilities(&mut can) && can.SystemS4 && can.HiberFilePresent }
+}
+
 /// Straight to sleep, never to hibernation, on a thread of its own.
 pub fn sleep() {
     std::thread::spawn(|| {

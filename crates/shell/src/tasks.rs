@@ -28,6 +28,8 @@ pub struct TaskWindow {
     pub app_id: Option<String>,
     /// From 0 to 1.
     pub progress: Option<f32>,
+    /// What the progress says besides its value.
+    pub state: Progress,
     pub overlay: Option<Arc<IconHandle>>,
     pub flashing: bool,
     pub active: bool,
@@ -127,9 +129,29 @@ fn helps(helper: &str, main: &str) -> bool {
     !folder.is_empty() && !in_windows && helper != main && helper.starts_with(folder)
 }
 
+/// The state of the progress an app shows (`TBPF_…`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Progress {
+    #[default]
+    Runs,
+    Paused,
+    Failed,
+}
+
+impl Progress {
+    fn of(flags: isize) -> Progress {
+        match flags {
+            f if f & 4 != 0 => Progress::Failed,
+            f if f & 8 != 0 => Progress::Paused,
+            _ => Progress::Runs,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Notes {
     flashing: bool,
+    state: Progress,
     progress: Option<f32>,
     /// When the app took the progress away: some do it between two values.
     ended: Option<(f32, Instant)>,
@@ -266,6 +288,7 @@ impl Tasks {
                 main: origin.main,
                 app_id,
                 progress: note.and_then(Notes::progress),
+                state: note.map_or(Progress::Runs, |n| n.state),
                 overlay: note.and_then(|n| n.overlay.clone()),
                 flashing: note.is_some_and(|n| n.flashing),
                 active: s.active.get() == handle,
@@ -439,11 +462,15 @@ impl State {
                 self.note(window, |n| n.progress = Some(value));
             }
             65 if lp.0 == 0 => self.note(window, |n| {
+                n.state = Progress::Runs;
                 if let Some(value) = n.progress.take() {
                     n.ended = Some((value, Instant::now()));
                 }
             }),
-            65 => self.note(window, |n| n.progress = n.progress.or(Some(0.0))),
+            65 => self.note(window, |n| {
+                n.progress = n.progress.or(Some(0.0));
+                n.state = Progress::of(lp.0);
+            }),
             79 => {
                 let icon = IconHandle::copy(lp.0 as usize);
                 self.note(window, |n| n.overlay = icon);
@@ -517,6 +544,11 @@ mod tests {
         send(WM_USER + 64, 7, 0x8000);
         let half = progress().unwrap();
         assert!((half - 0.5).abs() < 0.001);
+        send(WM_USER + 65, 7, 8);
+        assert_eq!(s.notes.borrow()[&7].state, Progress::Paused);
+        send(WM_USER + 65, 7, 4);
+        assert_eq!(s.notes.borrow()[&7].state, Progress::Failed);
+        assert_eq!(progress(), Some(half));
         // kept for a moment
         send(WM_USER + 65, 7, 0);
         assert_eq!(progress(), Some(half));

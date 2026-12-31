@@ -69,6 +69,41 @@ const KEEP: [&str; 36] = [
     "",
 ];
 
+/// Full screen in these is a film, a call or slides, not a game: nothing is slowed down for them.
+const NOT_GAMES: &[&str] = &[
+    "chrome",
+    "msedge",
+    "firefox",
+    "brave",
+    "opera",
+    "vivaldi",
+    "zen",
+    "librewolf",
+    "vlc",
+    "mpv",
+    "mpvnet",
+    "mpc-hc",
+    "mpc-hc64",
+    "mpc-be",
+    "mpc-be64",
+    "potplayermini",
+    "potplayermini64",
+    "microsoft.media.player",
+    "video.ui",
+    "wmplayer",
+    "netflix",
+    "kodi",
+    "plex",
+    "photos",
+    "powerpnt",
+    "soffice.bin",
+    "acrobat",
+    "code",
+    "windowsterminal",
+    "ms-teams",
+    "zoom",
+];
+
 /// The name of a program as the list of kept ones has it: "Code.exe" → "code".
 fn plain(exe: &str) -> String {
     let lower = exe.to_lowercase();
@@ -258,7 +293,7 @@ impl State {
         self.save();
     }
 
-    /// Is an app full screen on its monitor, and which process is in front.
+    /// Is a game full screen on its monitor, and which process is in front.
     fn front(&mut self) -> (bool, u32) {
         // SAFETY: plain calls; the struct passes its size.
         unsafe {
@@ -272,7 +307,12 @@ impl State {
             };
             let full = GetMonitorInfoW(monitor, &mut info).as_bool()
                 && self.full.check(monitor, info.rcMonitor);
-            (full, front)
+            let game = || {
+                let path = crate::programs::program(front).unwrap_or_default();
+                let exe = Path::new(&path).file_name().and_then(|n| n.to_str());
+                !NOT_GAMES.contains(&plain(exe.unwrap_or_default()).as_str())
+            };
+            (full && game(), front)
         }
     }
 

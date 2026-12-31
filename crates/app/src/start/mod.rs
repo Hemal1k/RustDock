@@ -244,7 +244,11 @@ pub fn shown_power(s: &Settings) -> Vec<Vec<&'static str>> {
 }
 
 fn shown_power_plain(s: &Settings) -> Vec<Vec<&'static str>> {
-    let off = items::split(&s.start_power_hidden);
+    let mut off = items::split(&s.start_power_hidden);
+    // hibernation is switched off in Windows: the item would do nothing
+    if !system::power::can_hibernate() {
+        off.push("Hibernate");
+    }
     let groups = items::ordered(&POWER_ITEMS, &s.start_power_order)
         .into_iter()
         .map(|g| {

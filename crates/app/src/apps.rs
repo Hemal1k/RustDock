@@ -46,6 +46,12 @@ impl Entry {
         all.reduce(f32::max)
     }
 
+    /// The worst state among its windows with a progress.
+    pub fn progress_state(&self) -> shell::tasks::Progress {
+        let all = self.windows.iter().filter(|w| w.progress.is_some());
+        all.map(|w| w.state).max().unwrap_or_default()
+    }
+
     /// The same icon in the same place, whatever its windows do.
     pub fn same_icon(&self, other: &Entry) -> bool {
         (self.kind, &self.icon, &self.program, &self.name)

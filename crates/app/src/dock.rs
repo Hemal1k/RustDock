@@ -187,7 +187,13 @@ fn watch_mail(waker: ui::Waker) {
                         .map_or(0, |d| d.as_secs() as i64);
                     system::outlook::remove_read_notifications(system::web::utc_to_local(now));
                 }
-                std::thread::sleep(Duration::from_secs(4));
+                // without Outlook only the count of Windows is left, which changes rarely
+                let pause = if system::outlook::seen_running() {
+                    4
+                } else {
+                    12
+                };
+                std::thread::sleep(Duration::from_secs(pause));
             }
         })
         .ok();
@@ -473,7 +479,13 @@ impl Look {
             } else {
                 done.w *= progress;
             }
-            p.fill(done, 1.5, c.accent);
+            // as on the taskbar of Windows: yellow while paused, red after an error
+            let color = match e.progress_state() {
+                shell::tasks::Progress::Runs => c.accent,
+                shell::tasks::Progress::Paused => c.caution,
+                shell::tasks::Progress::Failed => c.critical,
+            };
+            p.fill(done, 1.5, color);
         } else if !self.settings.show_running_indicator || !runs {
         } else if e.flashing() {
             mark(14.0, c.caution);

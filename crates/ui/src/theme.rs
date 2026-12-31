@@ -36,6 +36,7 @@ pub struct Palette {
     pub control_stroke: Color,
     pub accent: Color,
     pub caution: Color,
+    pub critical: Color,
     /// A window without transparency.
     pub solid: Color,
 }
@@ -56,6 +57,7 @@ impl Palette {
                 control_stroke: Color(0x0F00_0000),
                 accent,
                 caution: Color(0xFF9D_5D00),
+                critical: Color(0xFFC4_2B1C),
                 solid: Color(0xFFF9_F9F9),
             }
         } else {
@@ -71,6 +73,7 @@ impl Palette {
                 control_stroke: Color(0x12FF_FFFF),
                 accent,
                 caution: Color(0xFFFC_E100),
+                critical: Color(0xFFFF_99A4),
                 solid: Color(0xFF2C_2C2C),
             }
         }

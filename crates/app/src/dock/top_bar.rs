@@ -188,6 +188,8 @@ pub struct TopBar {
     shown: Cell<bool>,
     /// What was drawn last, see `refresh`.
     drawn: RefCell<Option<(String, Rc<Items>)>>,
+    /// The quick timer runs.
+    quick: Cell<bool>,
 }
 
 impl TopBar {
@@ -221,15 +223,16 @@ impl TopBar {
             ticks: Cell::default(),
             shown: Cell::new(true),
             drawn: RefCell::default(),
+            quick: Cell::default(),
         });
         *bar.me.borrow_mut() = Rc::downgrade(&bar);
         let weak: Weak<dyn Handler> = Rc::downgrade(&bar) as Weak<TopBar>;
         bar.window.set_handler(weak);
         bar.window.set_frame(0, false);
         bar.window.timer(SECOND, 1000);
-        bar.window.timer(QUICK, 150);
         bar.read_app();
         bar.read_keys();
+        bar.set_quick();
         bar.place()?;
         bar.window.show();
         Ok(bar)
@@ -752,6 +755,25 @@ impl TopBar {
         name
     }
 
+    /// The quick timer runs only for what has to follow the mouse, the keys or the active window at once.
+    fn set_quick(&self) {
+        let needed = self.dock().is_some_and(|d| {
+            let s = &d.look().settings;
+            s.top_bar_auto_hide
+                || s.top_bar_app_name
+                || s.show_caps_lock
+                || s.show_num_lock
+                || self.hidden.get()
+        });
+        if self.quick.replace(needed) != needed {
+            if needed {
+                self.window.timer(QUICK, 150);
+            } else {
+                self.window.stop_timer(QUICK);
+            }
+        }
+    }
+
     fn read_keys(&self) -> bool {
         let Some(d) = self.dock() else {
             return false;
@@ -772,6 +794,7 @@ impl TopBar {
 
     /// A double click on an empty place maximizes the active window or restores it (like its title bar).
     fn double_click(&self) {
+        self.read_app();
         let handle = self.app.borrow().0;
         let hwnd = HWND(handle as *mut _);
         if handle == 0 || self.app.borrow().1 == t("Desktop") {
@@ -1216,6 +1239,10 @@ impl TopBar {
                 }
             }
             Event::Timer(SECOND) => {
+                self.set_quick();
+                if !self.quick.get() {
+                    self.read_app();
+                }
                 let tick = self.ticks.get().wrapping_add(1);
                 self.ticks.set(tick);
                 if let Some(d) = self.dock() {

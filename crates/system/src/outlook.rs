@@ -478,12 +478,20 @@ pub fn mail_now() -> MailNow {
         windows = 0;
     }
     let running = available() && running();
+    RUNNING.store(running, std::sync::atomic::Ordering::Relaxed);
     MailNow {
         windows,
         running,
         front: outlook_in_front(),
         outlook: if running { unread() } else { 0 },
     }
+}
+
+static RUNNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Classic Outlook ran when the mail was asked for last.
+pub fn seen_running() -> bool {
+    RUNNING.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// The window in front is the one of Outlook (the mail is being looked at).
