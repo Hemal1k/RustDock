@@ -42,6 +42,31 @@ fn plain(c: char) -> char {
     found.map_or(c, |(letter, _)| *letter)
 }
 
+/// How well the name of an app fits; both as written. Several words fit when each of them does ("edge mic"), and
+/// "PowerPoint" has two words ("pp").
+pub fn fits(name: &str, query: &str) -> u32 {
+    let (plain, query) = (simple(name), simple(query));
+    let whole = score(&plain, &query);
+    if whole >= 600 {
+        return whole;
+    }
+    let mut parts = String::new();
+    let mut small = false;
+    for c in name.chars() {
+        if small && c.is_uppercase() {
+            parts.push(' ');
+        }
+        small = c.is_lowercase();
+        parts.push(c);
+    }
+    let parts = simple(&parts);
+    let split = score(&parts, &query).saturating_sub(20);
+    let mut words = query.split_whitespace();
+    let several = query.trim().contains(' ')
+        && words.all(|w| score(&plain, w) >= if w.chars().count() == 1 { 600 } else { 400 });
+    whole.max(split).max(if several { 500 } else { 0 })
+}
+
 /// Both texts through `simple`. 0 = it does not fit.
 pub fn score(name: &str, query: &str) -> u32 {
     let length = query.chars().count();
@@ -134,9 +159,17 @@ const MINOR_WORDS: &[&str] = &[
 pub fn minor(name: &str, key: &str, exe: Option<&str>) -> bool {
     let lower = |s: &str| s.to_lowercase();
     let (name, key, exe) = (lower(name), lower(key), exe.map(lower));
+    // whole words: "Helper" is no help; "uninstall" goes on ("uninstaller")
+    let word = |text: &str, w: &str| {
+        text.match_indices(w).any(|(at, _)| {
+            let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+            !letter(text[..at].chars().next_back())
+                && (w.contains("instal") || !letter(text[at + w.len()..].chars().next()))
+        })
+    };
     let has = |w: &&str| {
         let w = lower(w);
-        name.contains(&w) || key.contains(&w) || exe.as_ref().is_some_and(|e| e.contains(&w))
+        word(&name, &w) || word(&key, &w) || exe.as_ref().is_some_and(|e| word(e, &w))
     };
     MINOR_WORDS.iter().any(has)
         || [".url", ".chm", ".txt", ".pdf", ".htm", ".html"]
@@ -233,6 +266,19 @@ mod tests {
             ["Photos"]
         );
         assert!(other_names("Code", "x", Some(r"C:\code.exe")).is_empty());
+    }
+
+    #[test]
+    fn several_words() {
+        assert_eq!(fits("Microsoft Edge", "edge mic"), 500);
+        assert_eq!(fits("Microsoft Edge", "edge x"), 0);
+        assert_eq!(fits("PowerPoint", "pp"), 280);
+        assert_eq!(fits("PowerPoint", "point"), 580);
+        assert_eq!(fits("Visual Studio Code", "vs c"), 0);
+        assert_eq!(fits("Visual Studio Code", "code vis"), 500);
+        assert!(!minor("Clipboard Helper", r"C:\x.lnk", None));
+        assert!(minor("Foo Help", r"C:\x.lnk", None));
+        assert!(minor("Foo", r"C:\x.lnk", Some(r"C:\foo\uninstaller.exe")));
     }
 
     #[test]

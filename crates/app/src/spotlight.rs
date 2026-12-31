@@ -448,6 +448,7 @@ impl Spotlight {
                 }
             }
             What::Folder(_) | What::App | What::Setting | What::Tool(_) => {
+                self.start.started(&item.key, self.field.borrow().text());
                 programs::open(&item.key, "", admin)
             }
             What::Back => {}

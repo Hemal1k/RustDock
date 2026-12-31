@@ -254,6 +254,12 @@ pub fn clipboard_number() -> u32 {
     unsafe { GetClipboardSequenceNumber() }
 }
 
+/// Another program has the clipboard open.
+pub fn clipboard_busy(hwnd: HWND) -> bool {
+    // SAFETY: closed at once.
+    unsafe { OpenClipboard(Some(hwnd)).is_err() || CloseClipboard().is_err() }
+}
+
 /// The text of the clipboard for a history: None without one and when the app that copied it keeps it out of
 /// clipboard monitors or the history (passwords). `CanIncludeInClipboardHistory` keeps it out only with the value 0
 /// (Rust Dock skips the text whenever the format is there, even when it allows the history: fixed here, asked
@@ -273,7 +279,7 @@ pub fn clipboard_text(hwnd: HWND) -> Option<String> {
     }
     // SAFETY: as above.
     if unsafe { IsClipboardFormatAvailable(history) }.is_ok()
-        && history_value(hwnd, history) == Some(0)
+        && history_value(hwnd, history).is_none_or(|v| v == 0)
     {
         return None;
     }

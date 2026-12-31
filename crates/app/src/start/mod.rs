@@ -773,6 +773,9 @@ type FilesCame = Arc<Mutex<Vec<(String, Vec<shell::file_search::Found>)>>>;
 
 /// The daily exchange rates of the European Central Bank, kept for the conversions.
 const RATES_FILE: &str = "exchange-rates.xml";
+/// How often the apps were started, and the app chosen for a text of the search.
+const USAGE: &str = "app-usage.json";
+const CHOSEN: &str = "app-chosen.json";
 const RATES_URL: &str = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
 
 impl Start {
@@ -792,8 +795,8 @@ impl Start {
             .unwrap_or_default();
         let own = model::read_own(&read("startpins-own.json"));
         let usage: HashMap<String, u32> =
-            serde_json::from_str(read("app-usage.json").trim_start_matches('\u{feff}'))
-                .unwrap_or_default();
+            serde_json::from_str(read(USAGE).trim_start_matches('\u{feff}')).unwrap_or_default();
+        let chosen = serde_json::from_str(&read(CHOSEN)).unwrap_or_default();
         let (decimal, group) = system::locale::number_signs();
         // the rates: the test copy first (written there), then the folder of the settings
         let rates_path = save
@@ -828,6 +831,7 @@ impl Start {
             model: RefCell::new(Model {
                 pins,
                 usage,
+                chosen,
                 numbers: Some(logic::number::Numbers { decimal, group }),
                 own,
                 rates,
@@ -937,6 +941,27 @@ impl Start {
         true
     }
 
+    /// An app started from the search or from Start: the search puts it higher the next time. Only in the folder of
+    /// the settings, on this PC.
+    pub fn started(&self, key: &str, query: &str) {
+        if !self.model_mut().started(key, query) {
+            return;
+        }
+        let Some(folder) = &self.save else { return };
+        let m = self.model.borrow();
+        for (name, text) in [
+            (USAGE, serde_json::to_string(&m.usage)),
+            (CHOSEN, serde_json::to_string(&m.chosen)),
+        ] {
+            let written = text
+                .map_err(std::io::Error::from)
+                .and_then(|t| std::fs::write(folder.join(name), t));
+            if let Err(e) = written {
+                crate::diag::error(name, &e.to_string());
+            }
+        }
+    }
+
     /// `startpins.json` of the test copy.
     fn save_pins(&self) {
         if let Some(folder) = &self.save {
@@ -981,14 +1006,15 @@ impl Start {
             return;
         }
         let now = ui::clipboard_number();
-        if self
-            .clipboard_seen
-            .replace(Some(now))
-            .is_none_or(|seen| seen == now)
-        {
+        if self.clipboard_seen.get().is_none_or(|seen| seen == now) {
+            self.clipboard_seen.set(Some(now));
             return;
         }
-        // another app may have the clipboard open just now: nothing then
+        // another app has the clipboard open just now: the next second
+        if ui::clipboard_busy(self.window.hwnd()) {
+            return;
+        }
+        self.clipboard_seen.set(Some(now));
         let Some(text) = ui::clipboard_text(self.window.hwnd()) else {
             return;
         };
@@ -2146,7 +2172,9 @@ impl Start {
                 }
             }
             What::App | What::Setting | What::Tool(_) => {
+                let text = self.field.borrow().text().to_string();
                 self.close();
+                self.started(&item.key, &text);
                 programs::open(&item.key, "", admin);
             }
         }

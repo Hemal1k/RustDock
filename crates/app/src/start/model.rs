@@ -191,6 +191,8 @@ pub struct Model {
     pub folder: Option<String>,
     /// How often an app was started from the dock (`app-usage.json`).
     pub usage: HashMap<String, u32>,
+    /// The text searched for (through `simple`) and the app chosen for it (`app-chosen.json`).
+    pub chosen: HashMap<String, String>,
     /// The signs of numbers in Windows.
     pub numbers: Option<logic::number::Numbers>,
     /// Own names and pictures of the pins and the groups, by the key in small letters.
@@ -385,10 +387,40 @@ fn usage_bonus(n: u32, score: u32) -> u32 {
     (n * 15).min(most)
 }
 
+/// The app chosen for the same text the last time goes before the others.
+const CHOSEN: u32 = 400;
+
+/// Texts remembered with the app chosen for them.
+const CHOSEN_MOST: usize = 200;
+
 /// Shown by the search.
 const MOST_APPS: usize = 8;
 
 impl Model {
+    /// An app was started: counted, and remembered for the text it was found by. False for what is not an app.
+    pub fn started(&mut self, key: &str, query: &str) -> bool {
+        if !self.apps.iter().any(|a| a.key == key) {
+            return false;
+        }
+        let count = self.usage.entry(key.to_string()).or_default();
+        *count = count.saturating_add(1);
+        // new habits win over the old ones: all counts by half when one is large
+        if *count > 60 {
+            self.usage.retain(|_, n| {
+                *n /= 2;
+                *n > 0
+            });
+        }
+        let query = search::simple(query.trim());
+        if !query.is_empty() && query.chars().count() <= 20 {
+            if self.chosen.len() >= CHOSEN_MOST && !self.chosen.contains_key(&query) {
+                self.chosen.clear();
+            }
+            self.chosen.insert(query, key.to_string());
+        }
+        true
+    }
+
     /// Pins of apps Windows does not know any more point to the app of the same shortcut (by its program or its
     /// name); `known` = the shell has a name for the key. True when changed.
     pub fn repair_stale(&mut self, known: impl Fn(&str) -> bool) -> bool {
@@ -836,10 +868,10 @@ impl Model {
                 let exe = a.exe.as_deref();
                 let other = search::other_names(&a.name, &a.key, exe)
                     .iter()
-                    .map(|n| search::score(&search::simple(n), &query).saturating_sub(50))
+                    .map(|n| search::fits(n, typed).saturating_sub(50))
                     .max()
                     .unwrap_or(0);
-                let mut score = search::score(&search::simple(&a.name), &query).max(other);
+                let mut score = search::fits(&a.name, typed).max(other);
                 // tools for developers, uninstallers, help and web links go to the end
                 if score > 0 && search::minor(&a.name, &a.key, exe) {
                     score = score.saturating_sub(700).max(1);
@@ -848,7 +880,13 @@ impl Model {
                     .usage
                     .get(&a.key)
                     .or_else(|| a.exe.as_ref().and_then(|e| self.usage.get(e)));
-                (score > 0).then(|| (score + bonus.map_or(0, |&n| usage_bonus(n, score)), a))
+                // what was chosen for this text the last time
+                let chosen = score > 0 && self.chosen.get(&query) == Some(&a.key);
+                let chosen = if chosen { CHOSEN } else { 0 };
+                (score > 0).then(|| {
+                    let bonus = bonus.map_or(0, |&n| usage_bonus(n, score));
+                    (score + bonus + chosen, a)
+                })
             })
             .collect();
         found.sort_by(|a, b| b.0.cmp(&a.0).then(order(&a.1.name, &b.1.name)));
@@ -1167,6 +1205,27 @@ mod tests {
             .map(|i| i.name.as_str())
             .collect();
         assert_eq!(names[..2], ["Task Manager Settings", "Teams"]);
+    }
+
+    /// The app chosen for a text comes first for it the next time; what is not an app is not counted.
+    #[test]
+    fn chosen_apps_come_first() {
+        let mut m = Model {
+            apps: vec![app("Notepad"), app("Notepad++")],
+            ..Model::default()
+        };
+        let first = |m: &Model| {
+            let rows = m.rows("note");
+            rows.iter().find_map(Row::item).map(|i| i.name.clone())
+        };
+        assert_eq!(first(&m).as_deref(), Some("Notepad"));
+        assert!(m.started(&app("Notepad++").key, "Note "));
+        assert_eq!(first(&m).as_deref(), Some("Notepad++"));
+        assert!(!m.started("C:\\file.txt", "note"));
+        for _ in 0..70 {
+            m.started(&app("Notepad").key, "");
+        }
+        assert!(m.usage[&app("Notepad").key] <= 60);
     }
 
     /// Many apps (a work laptop): all apps and the search stay quick, as the rows are made for each drawing.

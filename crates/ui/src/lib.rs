@@ -59,7 +59,9 @@ pub use info::Info;
 pub use layer::Layer;
 pub use menu::{Menu, MenuItem};
 pub use parts::{Group, Plate};
-pub use text_field::{TextField, clipboard_number, clipboard_text, copy as copy_text};
+pub use text_field::{
+    TextField, clipboard_busy, clipboard_number, clipboard_text, copy as copy_text,
+};
 pub use theme::{Color, Palette};
 pub use thumbnail::Thumbnail;
 pub use tooltip::Tooltip;
