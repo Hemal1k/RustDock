@@ -1177,7 +1177,7 @@ impl SettingsWindow {
                 let middle = Style::new(Font::Text, 14.0, Align::Middle);
                 p.text(t("Save"), r, middle, c.text);
             }
-            Row::Guide => {
+            Row::Guide | Row::WindowsTheme => {
                 button(r, Some(Spot::Row(i)));
                 let middle = Style::new(Font::Text, 14.0, Align::Middle);
                 p.text(t("Open"), r, middle, c.text);
@@ -1398,6 +1398,7 @@ impl SettingsWindow {
                 | Row::NewSpace
                 | Row::Calendars
                 | Row::Guide
+                | Row::WindowsTheme
                 | Row::CheckUpdate => {
                     if placed.control.inset(-4.0).contains(x, y) {
                         return Some(Spot::Row(i));
@@ -1714,7 +1715,7 @@ impl SettingsWindow {
             Row::Toggle(key) => {
                 let on = pages::value(&s, key) == 0.0;
                 self.set(key, f64::from(u8::from(on)));
-                // the only place where Windows is let to ask about the location: the weather turned on without a city
+                // Windows asks about the location: the weather turned on without a city
                 if key == "WeatherOn" && on && s.weather_city.trim().is_empty() {
                     system::location::ask(|_| crate::weather::answered());
                 }
@@ -1778,6 +1779,9 @@ impl SettingsWindow {
                 if let Some(open) = &*self.on_guide.borrow() {
                     open();
                 }
+            }
+            Row::WindowsTheme => {
+                shell::programs::open("ms-settings:personalization-colors", "", false);
             }
             Row::CheckUpdate => self.check_update(),
             Row::Calendars => {
@@ -2524,7 +2528,9 @@ fn control_place(gfx: &ui::Gfx, row: &Row, card: Rect, s: &Settings) -> Rect {
         Row::AddRule => middle((gfx.measure(t("Add…"), BODY) + 32.0).max(100.0), BOX),
         Row::Calendars => middle((gfx.measure(t("Choose…"), BODY) + 32.0).max(100.0), BOX),
         Row::NewSpace => middle((gfx.measure(t("Save"), BODY) + 32.0).max(100.0), BOX),
-        Row::Guide => middle((gfx.measure(t("Open"), BODY) + 32.0).max(100.0), BOX),
+        Row::Guide | Row::WindowsTheme => {
+            middle((gfx.measure(t("Open"), BODY) + 32.0).max(100.0), BOX)
+        }
         Row::CheckUpdate => middle(420.0, BOX),
         Row::Space(_) | Row::OwnZones => {
             let parts = space_parts(gfx, Rect::default(), buttons_of(row));

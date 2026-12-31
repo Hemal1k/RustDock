@@ -91,7 +91,7 @@
     <uap3:Capability Name="userNotificationListener" />
     <uap7:Capability Name="globalMediaControl" />
     <rescap:Capability Name="runFullTrust" />
-    <!-- the weather without a city; asked for only when the weather is turned on -->
+    <!-- the weather without a city and the list of Wi-Fi networks; asked for only after a click -->
     <DeviceCapability Name="location" />
     <DeviceCapability Name="wiFiControl" />
     <DeviceCapability Name="radios" />

@@ -82,6 +82,8 @@ pub enum Row {
     Calendars,
     /// "Open": the setup guide.
     Guide,
+    /// "Open": the colours in the settings of Windows (the edition of the Store cannot switch them).
+    WindowsTheme,
     /// "Check now" with what it found ("Rust Dock 2.0.1 is available.") and then "Install" or "Download".
     CheckUpdate,
 }
@@ -526,7 +528,14 @@ fn general(r: &mut Rows, f: &Facts) {
             .when(|s, _| s.os_theme_schedule == 2);
         r.add("Dark from", None, Row::Time("OsThemeDarkAt"))
             .when(|s, _| s.os_theme_schedule == 2);
+    } else {
+        let note = Some("The light and dark mode is switched in the settings of Windows");
+        r.add("Windows theme", note, Row::WindowsTheme);
     }
+    let note = Some("Warmer colors of the screens for the evening");
+    r.toggle("Night light", note, "NightLight");
+    r.slider("Strength", "NightStrength", [10.0, 100.0, 1.0], " %")
+        .when(|s, _| s.night_light);
     r.choice("Color palette", "AccentMode", &["Automatic", "Custom"]);
     r.add("Color", None, Row::Accent)
         .when(|s, _| s.accent_mode == 1);

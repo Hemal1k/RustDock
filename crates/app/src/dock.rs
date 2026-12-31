@@ -1277,6 +1277,7 @@ impl Dock {
         if let Some(theme) = &dock.theme {
             theme.apply(&dock.look().settings);
         }
+        dock.apply_night();
         // shown once the state was read (the badge at the clock, the status icons) and the tray icons came: not drawn
         // first shorter and a moment later longer (see `FIRST`)
         dock.build()?;
@@ -1513,6 +1514,7 @@ impl Dock {
         if let Some(theme) = &self.theme {
             theme.apply(&self.look().settings);
         }
+        self.apply_night();
         apply_keys(&self.look().settings);
         // the icons of the notification area: switched off or some of them hidden for good
         self.read_tray(self.window.scale());
@@ -1640,6 +1642,12 @@ impl Dock {
             }
         }
         Ok(())
+    }
+
+    /// Night light as the settings say; asked again after what Windows or a game changed.
+    fn apply_night(&self) {
+        let s = &self.look().settings;
+        system::night::apply(s.night_light.then_some(s.night_strength));
     }
 
     /// The frosted glass and the lighter drawing: always, in energy saver mode or with a low battery, or with an old
@@ -5305,6 +5313,7 @@ impl Dock {
                 self.ticks.set(tick);
                 if tick.is_multiple_of(5) {
                     check("tick", self.update_bin(false));
+                    self.apply_night();
                 }
                 let late = |at: &mut Instant| at.elapsed() > Duration::from_secs(8);
                 let mut starting = self.starting.borrow_mut();
@@ -5383,6 +5392,7 @@ impl Dock {
                     t.screens_changed();
                 }
                 self.bar.ask_again();
+                self.apply_night();
                 self.build()
             }
             Event::Timer(SETTLE) => {

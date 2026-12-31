@@ -377,6 +377,9 @@ settings! {
     show_input_language ShowInputLanguage: bool = true,
     /// Number of new notifications next to the clock (since the calendar was last opened).
     show_notification_count ShowNotificationCount: bool = true,
+    /// The screens made warmer (`system::night`) and how much, in percent.
+    night_light NightLight: bool = false,
+    night_strength NightStrength: f64 = 70.0 in 10.0..=100.0,
     /// The light / dark mode of Windows by itself: 0 = by hand (Windows), 1 = sunrise and sunset, 2 = own times. Not in the
     /// edition of the Store.
     os_theme_schedule OsThemeSchedule: i32 = 0 in 0..=2,
@@ -593,7 +596,7 @@ mod tests {
 
     #[test]
     fn all_settings_there_and_back() {
-        assert_eq!(Settings::KEYS.len(), 156);
+        assert_eq!(Settings::KEYS.len(), 158);
         let s = Settings {
             weather_city: "Plzeň \"+\" \\ \t".into(),
             magnification: 1.15,

@@ -16,12 +16,11 @@ from GitHub.
 
 ## Location
 
-Windows asks whether Rust Dock may use your location only when you turn on the weather without entering a city. When
-you allow it, the location is rounded to about 1 km and used only for the weather. Enter a city instead, turn the weather
+Windows asks whether Rust Dock may use your location only when you turn on the weather without entering a city, or when
+you click to allow the list of Wi-Fi networks. For the weather the location is rounded to about 1 km and used for nothing else. Enter a city instead, turn the weather
 off, or withdraw the permission at any time in Windows: Settings → Privacy & security → Location.
 
-Windows also counts the list of Wi-Fi networks nearby as location. The edition from GitHub may therefore make Windows ask once
-when you open that list; Rust Dock only shows the networks and does not work out your location from them.
+Windows also counts the list of Wi-Fi networks nearby as location, so the list needs the same permission. Rust Dock only shows the networks and does not work out your location from them.
 
 ## What is sent to other services
 

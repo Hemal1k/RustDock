@@ -90,10 +90,10 @@ cs.ClickFinish=
 [CustomMessages]
 en.StoreTitle=Rust Dock from the Microsoft Store
 en.StoreDesc=It is installed on this computer too.
-en.StoreText=Only one Rust Dock runs at a time, so keep just one of them.%n%nThis edition also switches Night light and the light and dark mode of Windows, and it updates itself from GitHub.%n%nTo keep your settings: open the settings of the Store edition, choose Export in the menu at the bottom left, then Import in this one. After that, uninstall the Store edition in the settings of Windows.
+en.StoreText=Only one Rust Dock runs at a time, so keep just one of them.%n%nThis edition also switches the light and dark mode of Windows, and it updates itself from GitHub.%n%nTo keep your settings: open the settings of the Store edition, choose Export in the menu at the bottom left, then Import in this one. After that, uninstall the Store edition in the settings of Windows.
 cs.StoreTitle=Rust Dock z Microsoft Storu
 cs.StoreDesc=V tomto počítači je nainstalovaný také.
-cs.StoreText=Najednou běží jen jeden Rust Dock, nechte si proto jen jeden z nich.%n%nTato verze navíc přepíná noční osvětlení a světlý a tmavý režim Windows a aktualizuje se sama z GitHubu.%n%nAbyste nepřišli o nastavení, v nastavení verze z obchodu vyberte vlevo dole Exportovat a v této verzi pak Importovat. Verzi z obchodu potom odinstalujte v nastavení Windows.
+cs.StoreText=Najednou běží jen jeden Rust Dock, nechte si proto jen jeden z nich.%n%nTato verze navíc přepíná světlý a tmavý režim Windows a aktualizuje se sama z GitHubu.%n%nAbyste nepřišli o nastavení, v nastavení verze z obchodu vyberte vlevo dole Exportovat a v této verzi pak Importovat. Verzi z obchodu potom odinstalujte v nastavení Windows.
 en.LaunchAfter=Start Rust Dock
 en.Updates=Updates:
 en.UpdateCheck=Look for new versions automatically

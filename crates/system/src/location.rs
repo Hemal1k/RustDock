@@ -1,5 +1,5 @@
-//! The location of the PC, for the weather without a city. Windows asks the user about it only through `ask`, which is
-//! called from one place: turning the weather on in the settings. Everything else looks at the answer (`access`).
+//! The location of the PC, for the weather without a city. Windows asks the user about it only through `ask`, after a
+//! click: turning the weather on in the settings, or allowing the list of Wi-Fi networks. Everything else looks at the answer (`access`).
 
 use windows::Devices::Geolocation::{GeolocationAccessStatus, Geolocator};
 use windows::Foundation::TimeSpan;

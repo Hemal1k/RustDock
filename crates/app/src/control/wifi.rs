@@ -265,9 +265,25 @@ impl Page {
         lines
     }
 
-    /// The status line opens the settings of the location.
-    fn leads_to_settings(&self) -> bool {
-        matches!(self.problem, Some(Problem::NoAccess | Problem::NoLocation))
+    /// The status line opens the settings of the location, or lets Windows ask about it.
+    fn status_leads(&self) -> bool {
+        self.asks() || matches!(self.problem, Some(Problem::NoAccess | Problem::NoLocation))
+    }
+
+    /// The user was not asked about the location yet: a click on the status line asks.
+    pub fn asks(&self) -> bool {
+        self.problem == Some(Problem::NotAsked)
+    }
+
+    /// Windows asks about the location; with the answer the networks are read.
+    pub fn ask_location(&mut self) {
+        self.problem = None;
+        self.scanning = true;
+        let (into, waker) = (self.came.clone(), self.waker);
+        system::location::ask(move |_| {
+            read(&into, waker, true);
+            push(&into, waker, Came::ScanDone);
+        });
     }
 
     fn status_text(&self) -> String {
@@ -281,9 +297,10 @@ impl Page {
             ),
             (_, Some(Problem::NoLocation)) => format!(
                 "{} {}",
-                t("Windows lists the Wi-Fi networks only for apps that may use the location. Rust Dock does not ask for it here: allow it in the settings, or use More Wi-Fi settings."),
+                t("Windows lists the Wi-Fi networks only for apps that may use the location. Allow it in the settings, or use More Wi-Fi settings."),
                 t("Click to open the settings of the location.")
             ),
+            (_, Some(Problem::NotAsked)) => t("Windows lists the Wi-Fi networks only for apps that may use the location. Click here and allow it.").to_string(),
             (_, Some(Problem::NoAdapter)) => t("No Wi-Fi adapter found.").to_string(),
             (_, Some(Problem::Failed)) => t("Wi-Fi networks could not be scanned. Location access may be turned off for desktop apps.").to_string(),
             _ if self.scanning => t("Searching for networks…").to_string(),
@@ -405,7 +422,7 @@ impl Page {
             hot.is(Spot::Switch),
             c,
         );
-        let ink = if self.leads_to_settings() && hot.is(Spot::Status) {
+        let ink = if self.status_leads() && hot.is(Spot::Status) {
             c.text
         } else {
             c.text2
@@ -534,7 +551,7 @@ impl Page {
         if inside(&f.switch.inset(-4.0)) {
             return Some(Spot::Switch);
         }
-        if inside(&f.status) && self.leads_to_settings() {
+        if inside(&f.status) && self.status_leads() {
             return Some(Spot::Status);
         }
         if inside(&f.footer) {

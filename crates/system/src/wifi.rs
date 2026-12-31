@@ -30,9 +30,10 @@ pub enum Problem {
     NoAccess,
     /// The same, by a policy of the PC (often set by a privacy tool): it cannot be switched on in Settings.
     NoAccessByPolicy,
-    /// The package may not use the location, or the user was not asked: scanning would bring up the question, which only
-    /// the weather may do (see `location`).
+    /// The user does not let the dock use the location.
     NoLocation,
+    /// The user was not asked yet: scanning would bring up the question of Windows, so a click asks first.
+    NotAsked,
     NoAdapter,
     /// The scan failed.
     Failed,
@@ -81,15 +82,14 @@ fn off_by_policy() -> bool {
     r.is_ok() && value != 0
 }
 
-/// The adapter. The package of the Store never brings up the question of Windows about the location: without the location
-/// there is no list. The edition of GitHub lets Windows ask, once, when the list is opened.
+/// The adapter. Windows counts the networks around as the location; its question never comes just by opening the list.
 fn adapter() -> Result<WiFiAdapter, Problem> {
     let access = location::access();
-    if access == Access::Denied || (logic::brand::STORE && access == Access::NotAsked) {
-        return Err(if off_by_policy() {
-            Problem::NoAccessByPolicy
-        } else {
-            Problem::NoLocation
+    if matches!(access, Access::Denied | Access::NotAsked) {
+        return Err(match access {
+            _ if off_by_policy() => Problem::NoAccessByPolicy,
+            Access::NotAsked => Problem::NotAsked,
+            _ => Problem::NoLocation,
         });
     }
     let access = WiFiAdapter::RequestAccessAsync().and_then(|a| a.join());

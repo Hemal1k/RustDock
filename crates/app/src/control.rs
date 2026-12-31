@@ -6,7 +6,6 @@ mod list;
 pub(crate) mod wifi;
 
 use config::Settings;
-use logic::brand::STORE;
 use logic::text::{t, t1};
 use shell::programs;
 use std::cell::{Cell, RefCell};
@@ -79,28 +78,17 @@ const LINK: Style = Style::new(Font::Text, 12.0, Align::End);
 
 /// The parts in their default order.
 const SECTIONS: [&str; 6] = ["tiles", "brightness", "sound", "media", "power", "battery"];
-/// The quick buttons in their default order (two in a row); the edition of the Store may not switch Night light.
-const TILES: &[&str] = if STORE {
-    &[
-        "net", "cell", "dnd", "bt", "airplane", "cast", "access", "vpn", "display", "awake",
-        "keyboard", "sticky", "filter",
-    ]
-} else {
-    &[
-        "net", "cell", "dnd", "bt", "airplane", "night", "cast", "access", "vpn", "display",
-        "awake", "keyboard", "sticky", "filter",
-    ]
-};
+/// The quick buttons in their default order (two in a row).
+const TILES: &[&str] = &[
+    "net", "cell", "dnd", "bt", "airplane", "night", "cast", "access", "vpn", "display", "awake",
+    "keyboard", "sticky", "filter",
+];
 /// How many quick buttons there are without the one of mobile data.
 pub(crate) const TILE_COUNT: usize = TILES.len() - 1;
 /// Quick buttons that came later: hidden where the buttons were chosen before.
 const ADDED: [&str; 3] = ["keyboard", "sticky", "filter"];
 /// The quick buttons of a new installation after the network and the radios, four in all.
-const DEFAULT_FILL: [&str; 4] = if STORE {
-    ["dnd", "awake", "cast", "display"]
-} else {
-    ["dnd", "night", "awake", "cast"]
-};
+const DEFAULT_FILL: [&str; 4] = ["dnd", "night", "awake", "cast"];
 /// What can move to the top bar.
 const MOVABLE: [&str; 7] = [
     "night",
@@ -163,10 +151,7 @@ fn hidden(s: &Settings, bluetooth: bool, mobile: bool) -> Vec<String> {
 }
 
 pub(crate) fn on_bar(s: &Settings, id: &str) -> bool {
-    s.top_bar
-        && MOVABLE.contains(&id)
-        && !(STORE && id == "night")
-        && split(&s.top_bar_widgets).contains(&id)
+    s.top_bar && MOVABLE.contains(&id) && split(&s.top_bar_widgets).contains(&id)
 }
 
 /// What is shown, in its order: the parts and the quick buttons.
@@ -357,7 +342,7 @@ struct State {
     awake: bool,
     /// A planned shutdown.
     shutdown_at: Option<std::time::SystemTime>,
-    /// Airplane mode and night light, None when Windows does not say.
+    /// Airplane mode, None when Windows does not say; night light, None when no screen here can do it.
     airplane: Option<bool>,
     night: Option<bool>,
     /// The VPN up now, and whether Windows has any.
@@ -1261,11 +1246,10 @@ impl Control {
             awake: self.awake.get(),
             shutdown_at: self.shutdown_at.get(),
             airplane: system::quick::airplane(),
-            night: if STORE {
-                None
-            } else {
-                system::quick::night_light()
-            },
+            night: (self.settings.borrow().night_light || system::night::possible()).then(|| {
+                self.settings.borrow().night_light
+                    || system::quick::windows_night_light() == Some(true)
+            }),
             vpn: system::vpn::active(&vpn_profiles),
             vpn_profiles: !vpn_profiles.is_empty(),
             sticky: system::access::sticky_keys(),
@@ -1785,14 +1769,18 @@ impl Control {
         match spot {
             wifi::Spot::Back => return self.show_wifi(false),
             wifi::Spot::Footer => return self.open("ms-settings:network-wifi"),
-            wifi::Spot::Status => return self.open("ms-settings:privacy-location"),
+            wifi::Spot::Status if !self.wifi.borrow().as_ref().is_some_and(wifi::Page::asks) => {
+                return self.open("ms-settings:privacy-location");
+            }
             _ => {}
         }
         let before = self.height();
         {
             let mut page = self.wifi.borrow_mut();
             let Some(page) = page.as_mut() else { return };
-            if page.click(spot) {
+            if spot == wifi::Spot::Status {
+                page.ask_location();
+            } else if page.click(spot) {
                 let on = page.radio != Some(true);
                 self.watch.set_radio(Radio::Wifi, on);
                 page.switched(on);
@@ -3035,6 +3023,7 @@ impl Control {
                 let _ = system::quiet::set(!on);
                 self.watch.read();
             }
+            "dark" if logic::brand::STORE => self.open("ms-settings:personalization-colors"),
             "dark" => {
                 std::thread::spawn(move || system::theme::set_windows(on));
             }
@@ -3063,10 +3052,15 @@ impl Control {
                 let _ = system::quiet::set(!now.quiet);
                 self.watch.read();
             }
-            "night" => match st.night {
-                Some(on) if system::quick::set_night_light(!on) => {}
-                _ => self.open("ms-settings:nightlight"),
-            },
+            // the night light of Windows is on, or no screen lets its colours be changed: its settings
+            "night" => {
+                let own = self.settings.borrow().night_light;
+                if own || st.night == Some(false) {
+                    self.change(|s| s.night_light = !own);
+                } else {
+                    self.open("ms-settings:nightlight");
+                }
+            }
             "airplane" => {
                 if let Some(on) = st.airplane {
                     system::quick::set_airplane(!on);

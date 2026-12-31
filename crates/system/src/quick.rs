@@ -1,9 +1,7 @@
-//! Quick switches of Windows without a public way: airplane mode, night light, the touch keyboard and the battery saver.
+//! Quick switches of Windows without a public way: airplane mode, the touch keyboard and the battery saver.
 
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
-use windows::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_BINARY, RRF_RT_REG_BINARY, RegGetValueW, RegSetKeyValueW,
-};
+use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_BINARY, RegGetValueW};
 use windows::core::{GUID, HSTRING, w};
 
 mod radio {
@@ -110,51 +108,9 @@ pub fn night_state(d: &[u8]) -> Option<bool> {
     known.then(|| d.get(NIGHT_ON) == Some(&[0x10, 0]))
 }
 
-/// The blob switched; None when it is so already or the layout is unknown.
-pub fn night_switched(d: &[u8], on: bool) -> Option<Vec<u8>> {
-    if night_state(d)? == on {
-        return None;
-    }
-    let mut v = d.to_vec();
-    if on {
-        v[NIGHT_LENGTH] += 2;
-        v.splice(NIGHT_ON.start..NIGHT_ON.start, [0x10, 0]);
-    } else {
-        v[NIGHT_LENGTH] -= 2;
-        v.drain(NIGHT_ON);
-    }
-    // the timestamp is a varint: its first byte that can grow without touching the continuation bit moves on by one
-    if let Some(b) = v[10..15].iter_mut().find(|b| **b & 0x7F != 0x7F) {
-        *b += 1;
-    }
-    Some(v)
-}
-
-/// Night light on or off; None when it cannot be read.
-pub fn night_light() -> Option<bool> {
+/// The night light of Windows on or off (only its settings switch it); None when it cannot be read.
+pub fn windows_night_light() -> Option<bool> {
     night_state(&night_blob()?)
-}
-
-/// Switches night light (never in the edition of the Store); false when it could not (the caller opens Settings).
-pub fn set_night_light(on: bool) -> bool {
-    if logic::brand::STORE {
-        return false;
-    }
-    let Some(blob) = night_blob().and_then(|d| night_switched(&d, on)) else {
-        return false;
-    };
-    // SAFETY: the buffer passes its length.
-    let r = unsafe {
-        RegSetKeyValueW(
-            HKEY_CURRENT_USER,
-            &HSTRING::from(NIGHT_KEY),
-            w!("Data"),
-            REG_BINARY.0,
-            Some(blob.as_ptr().cast()),
-            blob.len() as u32,
-        )
-    };
-    r.is_ok()
 }
 
 mod tip {
@@ -333,7 +289,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn night_light_switches_its_blob() {
+    fn the_night_light_of_windows_is_read() {
         let mut off = vec![0x43, 0x42, 0x01, 0x00, 0x0A, 0x02, 0x01, 0x00, 0x2A, 0x06];
         off.extend([
             0x90, 0xB5, 0x81, 0xC6, 0x06, 0x2A, 0x2B, 0x0E, 0x13, 0x43, 0x42, 0x01, 0x00,
@@ -344,16 +300,10 @@ mod tests {
             0x9E, 0x8A, 0xC7, 0xA9, 0xDB, 0xD4, 0xE0, 0xEC, 0x01, 0, 0, 0, 0, 0,
         ]);
         assert_eq!(night_state(&off), Some(false));
-        let on = night_switched(&off, true).unwrap();
+        let mut on = off.clone();
+        on[18] += 2;
+        on.splice(23..23, [0x10, 0]);
         assert_eq!(night_state(&on), Some(true));
-        assert_eq!(on.len(), off.len() + 2);
-        assert_eq!(&on[23..25], &[0x10, 0x00]);
-        // the timestamp moved on
-        assert_eq!(on[10], 0x91);
-        assert_eq!(night_switched(&on, true), None);
-        let back = night_switched(&on, false).unwrap();
-        assert_eq!(night_state(&back), Some(false));
-        assert_eq!(back.len(), off.len());
         assert_eq!(night_state(&[0; 10]), None);
         // never switched yet
         let new = [
@@ -361,13 +311,6 @@ mod tests {
             0, 0, 0, 0, 0,
         ];
         assert_eq!(night_state(&new), Some(false));
-        let on = night_switched(&new, true).unwrap();
-        assert_eq!(on[18..26], [7, 67, 66, 1, 0, 0x10, 0, 0]);
-        assert_eq!(night_state(&on), Some(true));
-        assert_eq!(
-            night_state(&night_switched(&on, false).unwrap()),
-            Some(false)
-        );
     }
 
     #[test]
@@ -375,7 +318,7 @@ mod tests {
         eprintln!(
             "airplane {:?}, night light {:?}, saver {:?}, saving {}, legacy {}",
             airplane(),
-            night_light(),
+            windows_night_light(),
             battery_saver(),
             saving_energy(),
             legacy_gpu()

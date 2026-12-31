@@ -12,6 +12,7 @@ pub mod location;
 pub mod media;
 pub mod monitor;
 mod network;
+pub mod night;
 pub mod notifications;
 pub mod outlook;
 pub mod power;

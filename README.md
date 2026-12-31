@@ -18,7 +18,7 @@ under the same number; the Store offers it once Microsoft has checked it, so it 
 | | [Microsoft Store](https://apps.microsoft.com/detail/9PCBKVST3TQ8) | [GitHub](https://github.com/Hemal1k/RustDock/releases/latest) |
 |---|---|---|
 | Updates | by the Store | by itself: it looks for a new version and installs it when you say so, or on its own |
-| Night light and the light / dark mode of Windows | opens the settings of Windows | switches them itself, the light and dark mode also by the time or the sun |
+| Light / dark mode of Windows | opens the settings of Windows | switches it itself, also by the time or the sun |
 | "Pin to Rust Dock Start" in Explorer | the Windows 11 menu and the classic one | the classic menu |
 | Signed | by Microsoft | no |
 | PC | x64 | x64 and ARM64 |
@@ -45,7 +45,7 @@ of the settings), import them there and uninstall the first one.
 - **Top bar** (optional, like macOS) with the system menu, the active app and now playing.
 - **Start menu** in three looks; search of apps, Windows settings, files, calculations and conversions; quick controls right in the results ("volume", "wifi", "power mode", "lock"…); quick search
   (Alt + Space); the Start button menu (Win + X).
-- **Control center**: quick buttons, sound with a mixer of apps, brightness, battery and power mode, media (every app that plays, to switch between), Wi-Fi networks to connect to, Bluetooth devices – also adding new ones –, scheduled shutdown.
+- **Control center**: quick buttons, sound with a mixer of apps, brightness, battery and power mode, media (every app that plays, to switch between), Night light, Wi-Fi networks to connect to, Bluetooth devices – also adding new ones –, scheduled shutdown.
 - **Calendar** with the notifications of Windows and the events of Outlook or an internet calendar.
 - **Window manager**: zones, always on top, workspaces, rules for apps.
 - **Pin to Rust Dock Start** in the context menu of files and folders.

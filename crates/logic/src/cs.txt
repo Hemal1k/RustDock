@@ -47,7 +47,8 @@ From the service Open-Meteo; the city, or without one your approximate location,
 Current location	Aktuální poloha
 Enter a city, or allow the location for Rust Dock in Windows.	Zadejte město, nebo ve Windows povolte Rust Docku polohu.
 The location could not be found. Enter a city.	Polohu se nepodařilo zjistit. Zadejte město.
-Windows lists the Wi-Fi networks only for apps that may use the location. Rust Dock does not ask for it here: allow it in the settings, or use More Wi-Fi settings.	Windows vypíšou sítě Wi-Fi jen aplikacím, které smí používat polohu. Rust Dock se na ni tady sám neptá: povolte ji v nastavení, nebo použijte Další nastavení Wi-Fi.
+Windows lists the Wi-Fi networks only for apps that may use the location. Allow it in the settings, or use More Wi-Fi settings.	Windows vypíšou sítě Wi-Fi jen aplikacím, které smí používat polohu. Povolte ji v nastavení, nebo použijte Další nastavení Wi-Fi.
+Windows lists the Wi-Fi networks only for apps that may use the location. Click here and allow it.	Windows vypíšou sítě Wi-Fi jen aplikacím, které smí používat polohu. Klikněte sem a povolte ji.
 City	Město
 City not found: {0}	Město nenalezeno: {0}
 The weather could not be loaded.	Počasí se nepodařilo načíst.
@@ -719,6 +720,9 @@ Sunrise and sunset	Východ a západ slunce
 Light from	Světlý od
 Dark from	Tmavý od
 Night light	Noční osvětlení
+Warmer colors of the screens for the evening	Teplejší barvy obrazovek na večer
+Strength	Intenzita
+The light and dark mode is switched in the settings of Windows	Světlý a tmavý režim se přepíná v nastavení Windows
 Dark mode	Tmavý režim
 Updates	Aktualizace
 Check for updates automatically	Automaticky hledat aktualizace

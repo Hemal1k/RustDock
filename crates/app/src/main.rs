@@ -270,6 +270,7 @@ fn start(o: Options) -> Result<ExitCode> {
         // a test that ends by itself is not started again
         watchdog::start(before, o.seconds.is_none().then_some(o.restarted), options)?;
     }
+    system::night::keep_in(config::data_folder().join(NIGHT_FILE));
     let taskbar = o.hide_taskbar.then(|| HiddenTaskbar::new(before, left));
     // what game mode slowed down is written beside the test copy, else into the temporary folder: never among the
     // files of the installed dock
@@ -317,6 +318,7 @@ fn start(o: Options) -> Result<ExitCode> {
     }
     diag::mark("dock drawn");
     ui::run();
+    system::night::end();
     // the notifications of Windows back into their corner
     shell::toasts::stop();
     // the outlines of the windows as before
@@ -326,6 +328,8 @@ fn start(o: Options) -> Result<ExitCode> {
 
 /// The state of the taskbar from before the dock, in the folder of the settings while the dock runs.
 const TASKBAR_FILE: &str = "taskbar.txt";
+/// The colours of the screens from before night light, there while it is on.
+const NIGHT_FILE: &str = "night-light.txt";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -347,6 +351,7 @@ fn main() -> ExitCode {
     if let Some(watched) = watchdog::Watched::read(&args) {
         watchdog::run(&watched, || {
             let _ = std::fs::remove_file(config::data_folder().join(TASKBAR_FILE));
+            system::night::recover(&config::data_folder().join(NIGHT_FILE));
         });
         return ExitCode::SUCCESS;
     }

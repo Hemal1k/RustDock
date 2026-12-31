@@ -76,11 +76,9 @@ pub fn finds(keywords: &str, text: &str) -> bool {
         })
 }
 
-/// The controls the text finds, in their order. The edition of the Store does not switch the mode of Windows.
+/// The controls the text finds, in their order.
 pub fn find(text: &str) -> Vec<&'static Control> {
-    ALL.iter()
-        .filter(|c| finds(c.keywords, text) && !(crate::brand::STORE && c.id == "dark"))
-        .collect()
+    ALL.iter().filter(|c| finds(c.keywords, text)).collect()
 }
 
 #[cfg(test)]
