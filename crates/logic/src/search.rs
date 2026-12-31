@@ -213,7 +213,8 @@ pub fn other_names(name: &str, key: &str, exe: Option<&str>) -> Vec<String> {
 fn typo(word: &str, query: &str) -> bool {
     let q: Vec<char> = query.chars().collect();
     let allowed = if q.len() >= 7 { 2 } else { 1 };
-    let w: Vec<char> = word.chars().take(q.len()).collect();
+    // a letter left out in the query: its last letters are further on in the word
+    let w: Vec<char> = word.chars().take(q.len() + allowed).collect();
     if w.len() + allowed < q.len() {
         return false;
     }
@@ -233,12 +234,20 @@ fn typo(word: &str, query: &str) -> bool {
             };
         }
     }
-    d[w.len()][q.len()] <= allowed
+    d.iter().any(|row| row[q.len()] <= allowed)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wrong_letters() {
+        assert!(typo("notepad", "notpad") && typo("notepad", "noetpad"));
+        assert!(typo("notepad", "noteppad") && typo("notepad", "nptepad"));
+        assert!(typo("photoshop", "photshp"));
+        assert!(!typo("notepad", "word") && !typo("steam", "team viewer"));
+    }
 
     #[test]
     fn minor_apps_and_other_names() {

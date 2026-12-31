@@ -32,7 +32,7 @@ fn hidden(path: &str) -> bool {
         || lower.ends_with(".lnk")
 }
 
-/// The query: ' doubled (a text of SQL), the wildcards of LIKE in brackets, searched for as they are.
+/// More rows than are shown: many of the newest ones are hidden files of apps. The query: ' doubled (a text of SQL), the wildcards of LIKE in brackets, searched for as they are.
 fn sql(text: &str) -> String {
     let safe = text
         .replace('\'', "''")
@@ -40,7 +40,7 @@ fn sql(text: &str) -> String {
         .replace('%', "[%]")
         .replace('_', "[_]");
     format!(
-        "SELECT TOP 40 System.ItemNameDisplay, System.ItemPathDisplay, System.ItemUrl FROM SystemIndex \
+        "SELECT TOP 300 System.ItemNameDisplay, System.ItemPathDisplay, System.ItemUrl FROM SystemIndex \
          WHERE SCOPE='file:' AND System.ItemNameDisplay LIKE '%{safe}%' ORDER BY System.DateModified DESC"
     )
 }

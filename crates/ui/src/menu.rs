@@ -81,6 +81,11 @@ pub struct Menu {
     items: RefCell<Vec<MenuItem>>,
     hot: Cell<Option<usize>>,
     width: Cell<f32>,
+    /// How far a menu longer than the screen is scrolled, and the most it can be.
+    scroll: Cell<f32>,
+    most_scroll: Cell<f32>,
+    /// Where the mouse is.
+    mouse: Cell<Option<f32>>,
     /// Shown by `suggest`: the keyboard stays in the field, which hands over the keys of the menu with `key`.
     quiet: Cell<bool>,
     /// The submenu of an item (made the first time one opens) and the menu this one is the submenu of.
@@ -108,6 +113,9 @@ impl Menu {
             items: RefCell::default(),
             hot: Cell::default(),
             width: Cell::default(),
+            scroll: Cell::default(),
+            most_scroll: Cell::default(),
+            mouse: Cell::default(),
             quiet: Cell::default(),
             child: RefCell::default(),
             parent: RefCell::default(),
@@ -176,7 +184,7 @@ impl Menu {
         let Some(child) = child else { return };
         let r = self.window.bounds();
         let scale = self.window.scale();
-        let top = PAD
+        let top = PAD - self.scroll.get()
             + self.items.borrow()[..i]
                 .iter()
                 .map(MenuItem::height)
@@ -197,6 +205,7 @@ impl Menu {
         let (work, scale) = monitor_work_area(Some(at));
         let ui = self.window.ui();
         let (w, h) = Self::size(ui.gfx(), &items);
+        let h = self.fit(h, (work.bottom - work.top) as f32 / scale);
         self.width.set(w);
         *self.items.borrow_mut() = items;
         self.hot.set(None);
@@ -294,6 +303,8 @@ impl Menu {
         let (work, scale) = monitor_work_area(Some(at));
         let ui = self.window.ui();
         let (w, h) = Self::size(ui.gfx(), &items);
+        // the dock and its gap stay free
+        let h = self.fit(h, (work.bottom - work.top) as f32 / scale - 24.0);
         self.width.set(w);
         *self.items.borrow_mut() = items;
         self.hot.set(None);
@@ -309,6 +320,36 @@ impl Menu {
         self.window
             .show_coming((from.X, from.Y), 190.0 * ui.speed(), quiet);
         Ok(())
+    }
+
+    /// The height of the window for a menu `h` high: a longer one than the screen scrolls.
+    fn fit(&self, h: f32, most: f32) -> f32 {
+        let shown = h.min(most.max(100.0));
+        self.scroll.set(0.0);
+        self.most_scroll.set(h - shown);
+        self.mouse.set(None);
+        shown
+    }
+
+    /// Scrolls to `to`; the item now under the mouse lights up.
+    fn scroll_to(&self, to: f32) -> bool {
+        let to = to.clamp(0.0, self.most_scroll.get());
+        self.scroll.replace(to) != to
+    }
+
+    /// The item is whole in the window.
+    fn show_item(&self, i: usize) {
+        let (top, height) = {
+            let items = self.items.borrow();
+            let top: f32 = items[..i].iter().map(MenuItem::height).sum();
+            (top, items[i].height())
+        };
+        let all: f32 = self.items.borrow().iter().map(MenuItem::height).sum();
+        let shown = all - self.most_scroll.get();
+        let at = self.scroll.get().min(top).max(top + height - shown);
+        if self.scroll_to(at) {
+            self.redraw();
+        }
     }
 
     pub fn size(gfx: &Gfx, items: &[MenuItem]) -> (f32, f32) {
@@ -330,14 +371,26 @@ impl Menu {
             let ui = self.window.ui();
             let (items, hot) = (self.items.borrow(), self.hot.get());
             let _ = l.draw(ui, |p| {
-                Self::paint(p, &items, hot, self.width.get(), &ui.palette())
+                let (width, scroll) = (self.width.get(), self.scroll.get());
+                Self::paint_from(p, &items, hot, width, scroll, &ui.palette())
             });
         }
     }
 
     /// Also without a window, for pictures to compare.
     pub fn paint(p: &Painter, items: &[MenuItem], hot: Option<usize>, width: f32, c: &Palette) {
-        let mut y = PAD;
+        Self::paint_from(p, items, hot, width, 0.0, c)
+    }
+
+    fn paint_from(
+        p: &Painter,
+        items: &[MenuItem],
+        hot: Option<usize>,
+        width: f32,
+        scroll: f32,
+        c: &Palette,
+    ) {
+        let mut y = PAD - scroll;
         for (i, item) in items.iter().enumerate() {
             let row = Rect::new(PAD, y, width - 2.0 * PAD, item.height());
             y += row.h;
@@ -366,7 +419,7 @@ impl Menu {
     }
 
     fn under(&self, y: f32) -> Option<usize> {
-        let mut top = PAD;
+        let mut top = PAD - self.scroll.get();
         self.items.borrow().iter().position(|i| {
             let here = i.choosable() && y >= top && y < top + i.height();
             top += i.height();
@@ -397,6 +450,7 @@ impl Menu {
                 }
             }
         };
+        self.show_item(next);
         self.set_hot(Some(next));
     }
 
@@ -419,8 +473,21 @@ impl Menu {
 impl Handler for Menu {
     fn event(&self, e: Event) {
         match e {
-            Event::Move(_, y) => self.set_hot(self.under(y)),
-            Event::Leave => self.set_hot(None),
+            Event::Move(_, y) => {
+                self.mouse.set(Some(y));
+                self.set_hot(self.under(y))
+            }
+            Event::Leave => {
+                self.mouse.set(None);
+                self.set_hot(None)
+            }
+            Event::Wheel(wheel) => {
+                if self.scroll_to(self.scroll.get() - wheel * 3.0 * 34.0) {
+                    self.close_sub();
+                    self.hot.set(self.mouse.get().and_then(|y| self.under(y)));
+                    self.redraw();
+                }
+            }
             Event::Up(_, _, y) => {
                 if let Some(i) = self.under(y) {
                     self.choose(i);
