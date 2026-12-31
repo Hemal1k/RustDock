@@ -824,6 +824,17 @@ impl SecondDock {
                     self.window.capture();
                 }
             }
+            Event::Lost => {
+                self.pressed.set(None);
+                self.drag.set(None);
+                self.tray_drag.set(None);
+                self.build()?;
+            }
+            Event::Wheel(wheel) => {
+                if let Some(d) = self.dock() {
+                    d.wheel(self.hot.get(), wheel);
+                }
+            }
             Event::Up(_, x, y) if self.drag.get().is_some_and(|d| d.3) => {
                 let Some((entry, pin, _, _)) = self.drag.take() else {
                     return Ok(());

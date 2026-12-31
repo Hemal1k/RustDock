@@ -2170,6 +2170,7 @@ impl Calendar {
 
 impl Handler for Calendar {
     fn event(&self, e: Event) {
+        let e = e.or_let_go();
         let result = match e {
             Event::Active(false) if self.window.focus_lost_early() => Ok(()),
             Event::Key(VK_ESCAPE, _) | Event::Close | Event::Active(false) => {

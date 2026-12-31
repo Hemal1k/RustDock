@@ -4885,6 +4885,37 @@ impl Dock {
         self.apply_visible()
     }
 
+    /// The wheel over a part of any of the docks: the volume, or the next window of an app.
+    fn wheel(&self, hot: Option<Part>, wheel: f32) {
+        match hot {
+            Some(Part::Status) => self.watch.change_volume(wheel.signum() * 0.02),
+            Some(Part::App(i)) => {
+                if let Some(w) = self
+                    .look()
+                    .entries
+                    .get(i)
+                    .and_then(|e| preview::next(e, wheel))
+                {
+                    programs::bring_forward(w.hwnd());
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// The mouse was taken away in the middle of a drag: nothing moves.
+    fn drag_lost(&self) -> Result<()> {
+        self.pressed.set(None);
+        self.sizing.set(None);
+        self.drag.set(None);
+        if let Some(d) = self.tray_drag.take() {
+            self.tray_drag
+                .set(Some(tray_drag::TrayDrag { moving: false, ..d }));
+            self.tray_drop(-1e5, -1e5)?;
+        }
+        self.build()
+    }
+
     fn handle(&self, e: Event) -> Result<()> {
         match e {
             Event::Move(x, y) => {
@@ -4922,7 +4953,7 @@ impl Dock {
                 // a pin, or a running app that is not pinned (the user, 2026-11-23: they could not be moved)
                 let movable = |i: usize| {
                     let look = self.look();
-                    let e = &look.entries[i];
+                    let e = look.entries.get(i)?;
                     let running =
                         e.kind == Kind::App && !e.windows.is_empty() && e.program.is_some();
                     (e.pin.is_some() || running).then_some(e.pin)
@@ -4969,6 +5000,7 @@ impl Dock {
                 }
                 Ok(())
             }
+            Event::Lost => self.drag_lost(),
             Event::Up(Button::Left, _, _) if self.release_edit()? => Ok(()),
             Event::Up(Button::Left, x, y) if self.tray_drop(x, y)? => Ok(()),
             Event::Up(Button::Left, x, y)
@@ -5001,16 +5033,7 @@ impl Dock {
                 Ok(())
             }
             Event::Wheel(wheel) => {
-                let look = self.look();
-                if self.hot.get() == Some(Part::Status) {
-                    self.watch.change_volume(wheel.signum() * 0.02);
-                }
-                if let Some(Part::App(i)) = self.hot.get()
-                    && let Some(e) = look.entries.get(i)
-                    && let Some(w) = preview::next(e, wheel)
-                {
-                    programs::bring_forward(w.hwnd());
-                }
+                self.wheel(self.hot.get(), wheel);
                 Ok(())
             }
             Event::Timer(AUTO_HIDE) => self.auto_hide(),

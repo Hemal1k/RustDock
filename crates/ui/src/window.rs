@@ -226,6 +226,8 @@ pub enum Event {
     Leave,
     Down(Button, f32, f32),
     Up(Button, f32, f32),
+    /// The mouse held by `capture` was taken away (the lock screen, a question of UAC): no `Up` comes.
+    Lost,
     /// Up is more than 0.
     Wheel(f32),
     Key(VIRTUAL_KEY, Mods),
@@ -251,6 +253,16 @@ pub enum Event {
     Request(usize),
     /// An ordinary window got another size.
     Size,
+}
+
+impl Event {
+    /// A lost mouse as a button let go far from everything: ends a slider or a grip where it is.
+    pub fn or_let_go(self) -> Event {
+        match self {
+            Event::Lost => Event::Up(Button::Left, -1e5, -1e5),
+            e => e,
+        }
+    }
 }
 
 pub trait Handler {
@@ -299,6 +311,8 @@ pub struct Window {
     tracking: Cell<bool>,
     /// Leaves taken back since the last move (the mouse was still over the window).
     false_leaves: Cell<u8>,
+    /// The mouse is held, see `capture`.
+    captured: Cell<bool>,
     /// The shape of the mouse pointer over the window.
     cursor: Cell<Cursor>,
     /// The first half of a character outside the basic plane (an emoji).
@@ -368,6 +382,8 @@ type TimerOf = (isize, usize);
 const FRAME: u32 = WM_APP + 2;
 /// The pop-up takes the focus back (`focus_lost_early`).
 const TAKE_FOCUS: u32 = WM_APP + 3;
+/// The mouse this window held was taken by another one (the lock screen, a question of UAC).
+const CAPTURE_LOST: u32 = WM_APP + 9;
 
 fn frames() -> &'static Frames {
     static FRAMES: OnceLock<Frames> = OnceLock::new();
@@ -640,6 +656,7 @@ impl Window {
                 handler: RefCell::default(),
                 tracking: Cell::default(),
                 false_leaves: Cell::default(),
+                captured: Cell::new(false),
                 cursor: Cell::default(),
                 half: Cell::default(),
             });
@@ -1378,9 +1395,11 @@ impl Window {
     pub fn capture(&self) {
         // SAFETY: a plain call.
         unsafe { SetCapture(self.hwnd) };
+        self.captured.set(true);
     }
 
     pub fn release_capture(&self) {
+        self.captured.set(false);
         // SAFETY: a plain call.
         let _ = unsafe { ReleaseCapture() };
     }
@@ -1560,6 +1579,16 @@ impl Window {
             _ if m == explorer_started() => self.send(Event::Explorer),
             WM_TIMER if wp.0 == COMING_TIMER => self.coming_step(),
             WM_TIMER if wp.0 == PANEL_TIMER => self.panel_settled(),
+            // later: it can come in the middle of another event
+            WM_CAPTURECHANGED if lp.0 != self.hwnd.0 as isize => {
+                if self.captured.replace(false) {
+                    // SAFETY: a plain call on the own window.
+                    let _ = unsafe {
+                        PostMessageW(Some(self.hwnd), CAPTURE_LOST, WPARAM(0), LPARAM(0))
+                    };
+                }
+            }
+            CAPTURE_LOST if !self.captured.get() => self.send(Event::Lost),
             TAKE_FOCUS if self.visible() => self.activate(),
             FRAME if !frame_came(self.hwnd, wp.0) => {}
             FRAME if wp.0 == COMING_TIMER => self.coming_step(),

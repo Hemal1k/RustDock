@@ -1001,7 +1001,7 @@ impl Guide {
 
 impl Handler for Guide {
     fn event(&self, e: Event) {
-        if let Err(err) = self.handle(e) {
+        if let Err(err) = self.handle(e.or_let_go()) {
             crate::diag::error("setup guide", &err.to_string());
         }
     }

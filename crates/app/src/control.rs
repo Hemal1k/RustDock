@@ -3173,6 +3173,7 @@ pub(crate) fn paint_slider(p: &Painter, r: Rect, level: f32, c: &Palette) {
 
 impl Handler for Control {
     fn event(&self, e: Event) {
+        let e = e.or_let_go();
         // what plays is read again every 2 s while the window is open: another song, or its picture that the player
         // sends a moment after the title
         if matches!(e, Event::Timer(SECOND_TIMER)) {

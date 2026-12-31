@@ -518,6 +518,7 @@ impl Spotlight {
 
 impl Handler for Spotlight {
     fn event(&self, e: Event) {
+        let e = e.or_let_go();
         let result = match e {
             Event::Char(ch) => {
                 self.field.borrow_mut().insert(ch.encode_utf8(&mut [0; 4]));

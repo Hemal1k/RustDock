@@ -54,7 +54,7 @@ pub const ALL: &[Control] = &[
     c("output", "Sound output", '\u{E7F5}', Kind::Choice, "sound output|output|speakers|headphones|audio device|zvukovy vystup|vystup|reproduktory|sluchatka|zvukove zarizeni", false),
     c("lock", "Lock", '\u{E72E}', Kind::Action, "lock|zamknout|zamek", false),
     c("sleep", "Sleep", '\u{E708}', Kind::Action, "sleep|suspend|uspat|spanek", false),
-    c("signout", "Sign out", '\u{E7E8}', Kind::Action, "sign out|log off|logout|odhlasit", false),
+    c("signout", "Sign out", '\u{E7E8}', Kind::Action, "sign out|log off|logout|odhlasit", true),
     c("restart", "Restart", '\u{E777}', Kind::Action, "restart|reboot|restartovat", true),
     c("shutdown", "Shut down", '\u{E7E8}', Kind::Action, "shut down|shutdown|power off|vypnout pc|vypnout pocitac|vypnout", true),
     c("bin", "Empty the Recycle Bin", '\u{E74D}', Kind::Action, "empty recycle bin|recycle bin|bin|trash|vysypat kos|kos", false),

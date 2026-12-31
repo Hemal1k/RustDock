@@ -365,7 +365,7 @@ fn buttons(w: f32, h: f32) -> [Rect; 2] {
 
 impl Handler for ColorPicker {
     fn event(&self, e: Event) {
-        if let Err(err) = self.handle(e) {
+        if let Err(err) = self.handle(e.or_let_go()) {
             crate::diag::error("colour", &err.to_string());
         }
     }

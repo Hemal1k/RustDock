@@ -1033,6 +1033,16 @@ impl Handler for Overflow {
                 }
             }
             Event::Leave => self.point(None),
+            // the drag is given up, the icon stays
+            Event::Lost => {
+                if let Some((i, ..)) = self.press.take() {
+                    self.tell_dock(i, None);
+                    self.ghost.hide();
+                    if let Err(e) = self.redraw() {
+                        crate::diag::error("tray", &e.to_string());
+                    }
+                }
+            }
             Event::Down(b, x, y) => {
                 // a left press may become a drag
                 if b == Button::Left

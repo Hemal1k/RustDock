@@ -2758,6 +2758,14 @@ fn admin_keys() -> bool {
 impl Handler for Start {
     fn event(&self, e: Event) {
         match e {
+            // a drag under way ends where it is; a click on empty space must not come of it
+            Event::Lost => {
+                self.release_grip();
+                self.field_drag.set(false);
+                if self.quick_pressed.take() {
+                    self.release_control();
+                }
+            }
             Event::Wake => {
                 self.take_loaded();
                 self.take_files();

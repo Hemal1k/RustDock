@@ -1178,6 +1178,13 @@ impl TopBar {
                 self.dismiss(b, self.hit(x, y));
                 self.press(x, y);
             }
+            Event::Lost => {
+                self.pressed.set(None);
+                self.resize.set(None);
+                self.dragged.set(None);
+                self.tray_press.set(None);
+                self.redraw()?;
+            }
             Event::Up(button, x, y) => self.release(button, x, y)?,
             // the wheel sets the volume
             Event::Wheel(wheel) => {
