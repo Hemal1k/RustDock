@@ -69,7 +69,7 @@ pub use tooltip::Tooltip;
 pub use window::{
     Button, Cursor, Event, Handler, Mods, Ui, Waker, Window, WindowKind, ask_window, close_window,
     key_name, monitor_bounds, monitor_points, monitor_sizes, monitor_work_area, on_slow_message,
-    panel_room, quit, quit_after, run,
+    panel_room, quit, quit_after, run, window_process,
 };
 
 /// A place or a size in points (1/96 inch).

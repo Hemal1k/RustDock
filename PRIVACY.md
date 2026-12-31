@@ -1,9 +1,10 @@
 # Rust Dock – Privacy Policy
 
-Last updated: 23 December 2026
+Last updated: 31 December 2026
 
 Rust Dock is a replacement for the Windows taskbar. It has no account, no analytics, no telemetry and no ads. The
-developer does not collect, receive or store any data about you.
+developer does not collect, receive or store any data about you. This policy covers both editions, from the Microsoft Store and
+from GitHub.
 
 ## What stays on your PC
 
@@ -19,6 +20,9 @@ Windows asks whether Rust Dock may use your location only when you turn on the w
 you allow it, the location is rounded to about 1 km and used only for the weather. Enter a city instead, turn the weather
 off, or withdraw the permission at any time in Windows: Settings → Privacy & security → Location.
 
+Windows also counts the list of Wi-Fi networks nearby as location. The edition from GitHub may therefore make Windows ask once
+when you open that list; Rust Dock only shows the networks and does not work out your location from them.
+
 ## What is sent to other services
 
 Rust Dock connects to the internet only for these:
@@ -28,9 +32,10 @@ Rust Dock connects to the internet only for these:
 | [Open-Meteo](https://open-meteo.com) | The weather is on (off by default) | The name of the city you entered, or the coordinates of the city or of your rounded location |
 | [European Central Bank](https://www.ecb.europa.eu) | You convert a currency in the search | Nothing but the request for the daily exchange rates |
 | Your internet calendar | You enter the address of an `.ics` calendar | The request to that address |
+| [GitHub](https://github.com) | Only the edition from GitHub: looking for updates is on, or you check by hand | Nothing but the request for the latest release and its files |
 | Web pages you pin | You drop a web address on the dock | The request for that page and its icon |
 
-Updates come from the Microsoft Store. Like any server, these also see your IP address. They have their own privacy policies.
+The Microsoft Store updates its own edition. Like any server, these also see your IP address. They have their own privacy policies.
 
 ## What Rust Dock does not do
 

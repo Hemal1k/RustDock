@@ -4,6 +4,7 @@
 ; - Uninstall without the yes / no question of Windows: the uninstaller starts again with /SILENT /ASK, its first page
 ;   asks whether to delete the settings too, then the same window shows the progress. A quiet uninstall keeps them.
 ; Needs before the include:  #define SettingsDir "{localappdata}\<App>"
+;                           #define SettingsOwn "<condition>": False when another program uses them too
 ; The script of the app asks DeleteWanted in CurUninstallStepChanged (True: delete the settings).
 
 #define OneWindowApp SetupSetting("AppName")
@@ -159,8 +160,8 @@ begin
   Text.Height := ScaleY(40);
   Text.Caption := CustomMessage('UninstallText');
 
-  { the settings: only when there are any }
-  if DirExists(ExpandConstant('{#SettingsDir}')) then
+  { the settings: only when there are any and nothing else uses them }
+  if DirExists(ExpandConstant('{#SettingsDir}')) and {#SettingsOwn} then
   begin
     DeleteCheck := TNewCheckBox.Create(UninstallProgressForm);
     DeleteCheck.Parent := Page;

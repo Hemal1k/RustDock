@@ -418,10 +418,18 @@ fn installer_step(o: &Options) -> bool {
         autostart::take_over();
         autostart::explorer_verb(settings.replace_start_menu);
     } else if o.uninstall {
-        ui::close_window(TITLE);
         autostart::set(false);
         autostart::explorer_verb(false);
-        // the dock gives the taskbar back before the uninstaller removes its files (at most 5 s)
+        // only the dock of this folder ends: the one of the Store may be running instead
+        let own = std::env::current_exe().unwrap_or_default();
+        let runs_here = ui::window_process(TITLE)
+            .and_then(shell::programs::program)
+            .is_some_and(|p| p.eq_ignore_ascii_case(&own.to_string_lossy()));
+        if !runs_here {
+            return true;
+        }
+        ui::close_window(TITLE);
+        // it gives the taskbar back before the uninstaller removes its files (at most 5 s)
         for _ in 0..50 {
             if !runs(&HSTRING::from(logic::brand::MUTEX)) {
                 break;

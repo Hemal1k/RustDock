@@ -97,16 +97,17 @@ fn night_blob() -> Option<Vec<u8>> {
     }
 }
 
-/// On or off, None when the state is not in a layout known here.
+/// Where the length of the state is; the state itself follows it: "CB" 1 0, then 0x10 0 only when night light is on.
+const NIGHT_LENGTH: usize = 18;
+const NIGHT_ON: std::ops::Range<usize> = 23..25;
+
+/// On or off, None when the state is not in a layout known here. Never switched since Windows was installed, the state is
+/// five bytes long; later it also has the time of the change.
 pub fn night_state(d: &[u8]) -> Option<bool> {
-    if d.len() < 25 {
-        return None;
-    }
-    match d[18] {
-        0x15 => Some(true),
-        0x13 => Some(false),
-        _ => None,
-    }
+    let length = usize::from(*d.get(NIGHT_LENGTH)?);
+    let state = d.get(NIGHT_LENGTH + 1..)?;
+    let known = length >= 5 && state.len() >= length && state.starts_with(&[0x43, 0x42, 1, 0]);
+    known.then(|| d.get(NIGHT_ON) == Some(&[0x10, 0]))
 }
 
 /// The blob switched; None when it is so already or the layout is unknown.
@@ -115,11 +116,12 @@ pub fn night_switched(d: &[u8], on: bool) -> Option<Vec<u8>> {
         return None;
     }
     let mut v = d.to_vec();
-    v[18] = if on { 0x15 } else { 0x13 };
     if on {
-        v.splice(23..23, [0x10, 0x00]);
+        v[NIGHT_LENGTH] += 2;
+        v.splice(NIGHT_ON.start..NIGHT_ON.start, [0x10, 0]);
     } else {
-        v.drain(23..25);
+        v[NIGHT_LENGTH] -= 2;
+        v.drain(NIGHT_ON);
     }
     // the timestamp is a varint: its first byte that can grow without touching the continuation bit moves on by one
     if let Some(b) = v[10..15].iter_mut().find(|b| **b & 0x7F != 0x7F) {
@@ -336,7 +338,11 @@ mod tests {
         off.extend([
             0x90, 0xB5, 0x81, 0xC6, 0x06, 0x2A, 0x2B, 0x0E, 0x13, 0x43, 0x42, 0x01, 0x00,
         ]);
-        off.extend([0xD0, 0x0A, 0x02, 0xC6, 0x14, 0x00, 0x00, 0x00, 0x00]);
+        off.extend([0xD0, 0x0A, 0x02, 0xC6, 0x14]);
+        // the time of the last change, a varint of nine bytes, then the end
+        off.extend([
+            0x9E, 0x8A, 0xC7, 0xA9, 0xDB, 0xD4, 0xE0, 0xEC, 0x01, 0, 0, 0, 0, 0,
+        ]);
         assert_eq!(night_state(&off), Some(false));
         let on = night_switched(&off, true).unwrap();
         assert_eq!(night_state(&on), Some(true));
@@ -349,6 +355,19 @@ mod tests {
         assert_eq!(night_state(&back), Some(false));
         assert_eq!(back.len(), off.len());
         assert_eq!(night_state(&[0; 10]), None);
+        // never switched yet
+        let new = [
+            67, 66, 1, 0, 10, 2, 1, 0, 42, 6, 221, 128, 142, 217, 6, 42, 43, 14, 5, 67, 66, 1, 0,
+            0, 0, 0, 0, 0,
+        ];
+        assert_eq!(night_state(&new), Some(false));
+        let on = night_switched(&new, true).unwrap();
+        assert_eq!(on[18..26], [7, 67, 66, 1, 0, 0x10, 0, 0]);
+        assert_eq!(night_state(&on), Some(true));
+        assert_eq!(
+            night_state(&night_switched(&on, false).unwrap()),
+            Some(false)
+        );
     }
 
     #[test]

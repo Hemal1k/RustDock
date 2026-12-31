@@ -1863,6 +1863,17 @@ pub fn ask_window(title: &str, what: usize) -> bool {
     }
 }
 
+/// The process of the window with this title; none when there is no such window.
+pub fn window_process(title: &str) -> Option<u32> {
+    let mut process = 0;
+    // SAFETY: a plain query with a live text and number.
+    unsafe {
+        let window = FindWindowW(CLASS, &HSTRING::from(title)).ok()?;
+        GetWindowThreadProcessId(window, Some(&mut process));
+    }
+    (process != 0).then_some(process)
+}
+
 pub fn close_window(title: &str) {
     // SAFETY: a message without any pointer.
     unsafe {
