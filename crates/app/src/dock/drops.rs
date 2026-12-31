@@ -33,7 +33,8 @@ impl Dock {
             Some(Part::App(i)) if files => {
                 let look = self.look();
                 if let Some(e) = look.entries.get(i)
-                    && e.program.as_deref().is_some_and(opens_files)
+                    && (e.program.as_deref().is_some_and(opens_files)
+                        || store_app(e).is_some() && !what.files.iter().any(|f| starts(f)))
                 {
                     return Drop::OpenWith(i);
                 }
@@ -149,6 +150,13 @@ impl Dock {
         let Some(e) = look.entries.get(i) else {
             return Ok(());
         };
+        if let Some(app) = store_app(e) {
+            programs::open_with_store_app(app, files);
+            self.starting
+                .borrow_mut()
+                .insert(e.key().into(), Instant::now());
+            return self.draw_marks();
+        }
         let Some(program) = e.program.as_deref() else {
             return Ok(());
         };
@@ -156,8 +164,7 @@ impl Dock {
             programs::open("explorer.exe", &format!("\"{program}\""), false);
             return Ok(());
         }
-        let arguments: Vec<String> = files.iter().map(|f| format!("\"{f}\"")).collect();
-        programs::open(program, &arguments.join(" "), false);
+        programs::open(program, &programs::file_arguments(files), false);
         self.starting
             .borrow_mut()
             .insert(e.key().into(), Instant::now());
@@ -181,6 +188,21 @@ impl Dock {
     }
 }
 
+/// The key of a Store app: `shell:AppsFolder\Family!App`.
+fn store_app(e: &crate::apps::Entry) -> Option<&str> {
+    let key = e.key();
+    shell::uninstall::family(key).is_some().then_some(key)
+}
+
+/// A program or a shortcut: dropped to be pinned, not to be opened by an app.
+fn starts(file: &str) -> bool {
+    Path::new(file).extension().is_some_and(|x| {
+        ["exe", "lnk", "url", "appref-ms"]
+            .iter()
+            .any(|k| x.eq_ignore_ascii_case(k))
+    })
+}
+
 /// A program file that is there, or a folder (`ExePath` exists, or `IsFolder`).
 fn opens_files(program: &str) -> bool {
     !program.starts_with("shell:") && Path::new(program).exists()
@@ -193,7 +215,9 @@ impl DropHandler for Dock {
             Drop::Bin => (DropEffect::Move, None),
             Drop::OpenWith(i) => {
                 let look = self.look();
-                let e = &look.entries[i];
+                let Some(e) = look.entries.get(i) else {
+                    return (DropEffect::None, None);
+                };
                 let folder = e.program.as_deref().is_some_and(|p| Path::new(p).is_dir());
                 let caption = if folder {
                     t1("Open {0}", &e.name)

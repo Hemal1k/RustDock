@@ -300,11 +300,78 @@ pub fn open(what: &str, arguments: &str, admin: bool) {
     });
 }
 
+/// The files as arguments: in quotes, a `\` at the end doubled (`"C:\"` would not end there).
+pub fn file_arguments(files: &[String]) -> String {
+    let quoted = |f: &String| {
+        let end = if f.ends_with('\\') { "\\" } else { "" };
+        format!("\"{f}{end}\"")
+    };
+    files.iter().map(quoted).collect::<Vec<_>>().join(" ")
+}
+
+/// The files with a Store app (`shell:AppsFolder\Family!App`): Windows hands them over; an app that opens no files gets
+/// them as arguments.
+pub fn open_with_store_app(key: &str, files: &[String]) {
+    use windows::Win32::UI::Shell::{
+        AO_NONE, ApplicationActivationManager, IApplicationActivationManager, ILCreateFromPathW,
+        ILFree, SHCreateShellItemArrayFromIDLists,
+    };
+    let id = HSTRING::from(key.rsplit('\\').next().unwrap_or(key));
+    let files = files.to_vec();
+    std::thread::spawn(move || {
+        let open = || -> windows::core::Result<u32> {
+            // SAFETY: the lists live until the array is made and are freed after that.
+            unsafe {
+                let manager: IApplicationActivationManager =
+                    CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_ALL)?;
+                let lists: Vec<_> = files
+                    .iter()
+                    .map(|f| ILCreateFromPathW(&HSTRING::from(f)))
+                    .filter(|l| !l.is_null())
+                    .collect();
+                let all: Vec<_> = lists.iter().map(|l| l.cast_const()).collect();
+                let items = SHCreateShellItemArrayFromIDLists(&all);
+                for l in lists {
+                    ILFree(Some(l));
+                }
+                manager
+                    .ActivateForFile(&id, &items?, w!("open"))
+                    .or_else(|_| {
+                        let arguments = HSTRING::from(file_arguments(&files));
+                        manager.ActivateApplication(&id, &arguments, AO_NONE)
+                    })
+            }
+        };
+        // SAFETY: closed again when it was opened here.
+        unsafe {
+            let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+            let _ = AllowSetForegroundWindow(ASFW_ANY);
+            if let Err(e) = open() {
+                eprintln!("{id}: {e}");
+            }
+            if com.is_ok() {
+                CoUninitialize();
+            }
+        }
+    });
+}
+
 /// Brings a window to the front, also when the dock did not get the last input.
 pub fn bring_forward(window: HWND) {
     // SAFETY: plain calls; the threads are always separated again.
     unsafe {
-        if IsIconic(window).as_bool() {
+        // a program that does not answer would hold the dock too
+        let hung = IsHungAppWindow(window).as_bool();
+        if hung {
+            let _ = ShowWindowAsync(
+                window,
+                if IsIconic(window).as_bool() {
+                    SW_RESTORE
+                } else {
+                    SW_SHOW
+                },
+            );
+        } else if IsIconic(window).as_bool() {
             let _ = ShowWindow(window, SW_RESTORE);
             // a program running as administrator does not listen to the dock
             if IsIconic(window).as_bool() {
@@ -312,11 +379,11 @@ pub fn bring_forward(window: HWND) {
             }
         }
         let _ = AllowSetForegroundWindow(ASFW_ANY);
-        let (me, front) = (
-            GetCurrentThreadId(),
-            GetWindowThreadProcessId(GetForegroundWindow(), None),
-        );
-        let attached = front != 0 && front != me && AttachThreadInput(me, front, true).as_bool();
+        let before = GetForegroundWindow();
+        let (me, front) = (GetCurrentThreadId(), GetWindowThreadProcessId(before, None));
+        let answers = !hung && !IsHungAppWindow(before).as_bool();
+        let attached =
+            answers && front != 0 && front != me && AttachThreadInput(me, front, true).as_bool();
         let _ = BringWindowToTop(window);
         let _ = SetForegroundWindow(window);
         if attached {
@@ -386,6 +453,12 @@ mod tests {
         assert!(name(explorer).is_some_and(|n| n.contains("Windows")));
         assert!(has_icon(explorer));
         assert_eq!(link("nothing.lnk"), Link::default());
+    }
+
+    #[test]
+    fn files_as_arguments() {
+        let files = [r"C:\A b.txt".to_string(), r"D:\".to_string()];
+        assert_eq!(file_arguments(&files), r#""C:\A b.txt" "D:\\""#);
     }
 
     #[test]

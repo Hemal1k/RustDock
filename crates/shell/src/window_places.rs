@@ -310,7 +310,7 @@ fn put_back(h: HWND, exe: &str, was: RECT) {
             y,
             0,
             0,
-            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
         )
     };
     with_places(|p| p.closed.remove(exe));

@@ -44,7 +44,7 @@ impl TaskWindow {
         // SAFETY: plain calls, they fail for a window that is gone.
         unsafe {
             if GetForegroundWindow() == h && !IsIconic(h).as_bool() {
-                let _ = ShowWindow(h, SW_MINIMIZE);
+                let _ = ShowWindowAsync(h, SW_MINIMIZE);
             } else {
                 programs::bring_forward(h);
             }

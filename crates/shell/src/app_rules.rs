@@ -117,6 +117,10 @@ fn work_of(hwnd: HWND) -> RECT {
 fn place(hwnd: HWND, place: &str) {
     // SAFETY: plain calls on a window of another program, which may be gone: they fail then.
     unsafe {
+        // a program that does not answer would hold the dock too
+        if IsHungAppWindow(hwnd).as_bool() {
+            return;
+        }
         if place == MAXIMIZED {
             let _ = ShowWindow(hwnd, SW_MAXIMIZE);
             return;

@@ -229,7 +229,7 @@ pub(crate) fn place_in_zone(hwnd: HWND, work: RECT, z: Zone) {
             work.top + (z.y * h) as i32 - border.top,
             (z.w * w) as i32 + border.left + border.right,
             (z.h * h) as i32 + border.top + border.bottom,
-            SWP_NOZORDER | SWP_NOACTIVATE,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
         );
     }
 }

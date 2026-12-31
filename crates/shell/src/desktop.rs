@@ -92,6 +92,10 @@ pub fn move_window(handle: isize, x: i32, y: i32, w: i32, h: i32, max: bool) {
     let hwnd = HWND(handle as *mut _);
     // SAFETY: plain calls on a window of another program, which may be gone: they fail then.
     unsafe {
+        // a program that does not answer would hold the dock too
+        if IsHungAppWindow(hwnd).as_bool() {
+            return;
+        }
         let _ = ShowWindow(hwnd, SW_RESTORE);
         let _ = SetWindowPos(hwnd, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
         if max {
