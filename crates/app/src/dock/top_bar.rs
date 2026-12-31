@@ -1131,6 +1131,7 @@ impl TopBar {
                 // the app needs the foreground to show (and close) its menu
                 self.window.activate();
                 d.tray_clicked(button);
+                t.clicks.down(&item.icon, button);
                 t.clicks
                     .up(&t.tray, &item.icon, button, self.window.to_screen(r));
             }

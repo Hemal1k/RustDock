@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+logic.workspace = true
 windows-core.workspace = true
 windows-numerics.workspace = true
 

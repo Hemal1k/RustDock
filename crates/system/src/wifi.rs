@@ -2,7 +2,7 @@
 
 use crate::location::{self, Access};
 use std::sync::mpsc::channel;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::Devices::WiFi::{
     WiFiAccessStatus, WiFiAdapter, WiFiAvailableNetwork, WiFiConnectionStatus, WiFiPhyKind,
     WiFiReconnectionKind,
@@ -424,7 +424,7 @@ fn fallback(
         Some(NetworkAuthenticationType::Open80211 | NetworkAuthenticationType::None)
     );
     if !open && let Some(key) = key {
-        let wpa3 = auth.is_some_and(|a| matches!(a.0, 8..=11));
+        let wpa3 = auth == Some(NetworkAuthenticationType::Wpa3Sae);
         let folder = std::env::temp_dir().join(format!(
             "{TEMP_PREFIX}{}",
             std::time::SystemTime::now()
@@ -446,8 +446,15 @@ fn fallback(
     if !netsh(&format!("wlan connect name=\"{ssid}\" ssid=\"{ssid}\"")) {
         return false;
     }
-    std::thread::sleep(Duration::from_secs(4));
-    true
+    // netsh only starts it: connected when Windows says so
+    let end = Instant::now() + Duration::from_secs(15);
+    while Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(500));
+        if connected().as_deref() == Some(ssid) {
+            return true;
+        }
+    }
+    false
 }
 
 pub fn disconnect() {

@@ -127,6 +127,7 @@ fn ctrl_win(key: VIRTUAL_KEY, times: usize, extended: bool) {
                 ki: KEYBDINPUT {
                     wVk: k,
                     dwFlags: flags,
+                    dwExtraInfo: logic::OWN_KEYS,
                     ..Default::default()
                 },
             },
@@ -134,13 +135,13 @@ fn ctrl_win(key: VIRTUAL_KEY, times: usize, extended: bool) {
     };
     let mut all = vec![
         input(VK_LCONTROL, false, false),
-        input(VK_LWIN, false, false),
+        input(VK_LWIN, false, true),
     ];
     for _ in 0..times {
         all.push(input(key, false, extended));
         all.push(input(key, true, extended));
     }
-    all.push(input(VK_LWIN, true, false));
+    all.push(input(VK_LWIN, true, true));
     all.push(input(VK_LCONTROL, true, false));
     // SAFETY: a local array with its size.
     unsafe { SendInput(&all, size_of::<INPUT>() as i32) };

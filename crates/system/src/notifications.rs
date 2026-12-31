@@ -1,5 +1,7 @@
 //! The notifications of Windows, the ones in its notification center. Windows asks the user once for access.
 
+use std::path::PathBuf;
+use std::time::SystemTime;
 use windows::UI::Notifications::Management::{
     UserNotificationListener, UserNotificationListenerAccessStatus,
 };
@@ -102,6 +104,20 @@ pub fn load() -> Option<Vec<Note>> {
         .collect();
     notes.sort_by_key(|n| std::cmp::Reverse(n.time));
     Some(notes)
+}
+
+/// Size and time of the files where Windows keeps the notifications: they change with each new or removed one. None when
+/// they cannot be read. Only the state of the files, never what is in them.
+pub fn stamp() -> Option<[(u64, SystemTime); 2]> {
+    let folder =
+        PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Microsoft\Windows\Notifications");
+    let state = |name: &str| {
+        // through a handle: the entry in the folder stays old while Windows has the file open
+        let file = std::fs::File::open(folder.join(name)).ok()?;
+        let about = file.metadata().ok()?;
+        Some((about.len(), about.modified().ok()?))
+    };
+    Some([state("wpndatabase.db")?, state("wpndatabase.db-wal")?])
 }
 
 /// The ids and times of the notifications, only when Windows already allowed it: the dock never asks for it.

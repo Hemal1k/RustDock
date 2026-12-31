@@ -25,7 +25,8 @@ fn visible_of(process: u32) -> Vec<isize> {
     all
 }
 
-/// Where the window belongs, or None when it is fine as it is. The dock is at the bottom.
+/// Where the window belongs, or None when it is fine as it is: above an icon of the dock, under one of the
+/// top bar.
 fn better_place(window: RECT, icon: RECT, work: RECT) -> Option<(i32, i32)> {
     const GAP: i32 = 8;
     let size = |r: RECT| (r.right - r.left, r.bottom - r.top);
@@ -35,18 +36,28 @@ fn better_place(window: RECT, icon: RECT, work: RECT) -> Option<(i32, i32)> {
         return None;
     }
     let middle = (icon.left + icon.right) / 2;
+    let at_top = (icon.top + icon.bottom) / 2 < (work.top + work.bottom) / 2;
     let inside = window.left >= work.left
         && window.right <= work.right
         && window.top >= work.top
         && window.bottom <= work.bottom;
     let near = ((window.left + window.right) / 2 - middle).abs() <= w / 2 + 60
-        && work.bottom - window.bottom <= 120;
+        && if at_top {
+            window.top - work.top <= 120
+        } else {
+            work.bottom - window.bottom <= 120
+        };
     if inside && near {
         return None;
     }
     let right = (work.right - w - GAP).max(work.left + GAP);
     let x = (middle - w / 2).clamp(work.left + GAP, right);
-    let y = work.bottom - h - GAP;
+    let y = if at_top {
+        // a top bar that hides by itself lies over the work area
+        (work.top.max(icon.bottom) + GAP).min(work.bottom - h)
+    } else {
+        work.bottom - h - GAP
+    };
     ((x, y) != (window.left, window.top)).then_some((x, y))
 }
 
@@ -109,6 +120,11 @@ mod tests {
         assert_eq!(place(rect(1400, 600, 300, 400)), None);
         assert_eq!(place(rect(0, 0, 1900, 1000)), None);
         assert_eq!(place(rect(0, 0, 10, 10)), None);
+        // an icon of the top bar: under it
+        let bar = rect(1500, 2, 24, 24);
+        let under = |r| better_place(r, bar, rect(0, 30, 1920, 1010));
+        assert_eq!(under(rect(1600, 623, 300, 400)), Some((1362, 38)));
+        assert_eq!(under(rect(1400, 40, 300, 400)), None);
         // not out of the monitor
         let corner = better_place(rect(0, 0, 300, 400), rect(1900, 1040, 20, 20), work);
         assert_eq!(corner, Some((1612, 622)));

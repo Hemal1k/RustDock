@@ -1,7 +1,11 @@
 //! Sleep, keeping awake and the power mode.
 
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Power::*;
+use windows::Win32::UI::WindowsAndMessaging::{
+    DefWindowProcW, GetDesktopWindow, SC_MONITORPOWER, WM_SYSCOMMAND,
+};
 use windows::core::{GUID, s, w};
 
 /// The power mode of Windows 11 (Settings → System → Power).
@@ -96,8 +100,22 @@ pub fn keep_awake(on: bool) {
 /// Straight to sleep, never to hibernation, on a thread of its own.
 pub fn sleep() {
     std::thread::spawn(|| {
-        // SAFETY: a plain call.
-        let _ = unsafe { SetSuspendState(false, false, false) };
+        let mut can = SYSTEM_POWER_CAPABILITIES::default();
+        // SAFETY: a local struct; plain calls.
+        unsafe {
+            // Modern Standby without S3 has no sleep of its own: such a PC sleeps when its screen goes off
+            if GetPwrCapabilities(&mut can) && can.AoAc && !can.SystemS3 {
+                const OFF: isize = 2;
+                let _ = DefWindowProcW(
+                    GetDesktopWindow(),
+                    WM_SYSCOMMAND,
+                    WPARAM(SC_MONITORPOWER as usize),
+                    LPARAM(OFF),
+                );
+            } else {
+                let _ = SetSuspendState(false, false, false);
+            }
+        }
     });
 }
 

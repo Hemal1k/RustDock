@@ -13,3 +13,6 @@ pub mod web_pin;
 pub mod windows_settings;
 pub mod zone_edit;
 pub mod zones;
+
+/// The mark (`dwExtraInfo`) of the keys the dock presses itself: its keyboard hook lets them pass.
+pub const OWN_KEYS: usize = 0x5244_4F4B;

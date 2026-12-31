@@ -185,6 +185,7 @@ Network	Síť
 Not connected	Nepřipojeno
 Fully charged	Plně nabito
 Charging	Nabíjí se
+Plugged in, not charging	V síti, nenabíjí se
 On battery	Na baterii
 {0} h {1} min remaining	zbývá {0} h {1} min
 Wi-Fi is turned off.	Wi-Fi je vypnuté.

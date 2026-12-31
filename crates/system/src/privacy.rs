@@ -2,6 +2,7 @@
 
 use std::time::{Duration, SystemTime};
 use windows::Win32::System::Registry::*;
+use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows_core::{HSTRING, PCWSTR, PWSTR, w};
 
 const STORE: &str =
@@ -55,12 +56,15 @@ fn began(path: &str) -> Option<u64> {
     (number(path, w!("LastUsedTimeStop")) == Some(0)).then_some(start)
 }
 
-/// Windows counts in 100 nanoseconds from 1601.
+/// Windows counts in 100 nanoseconds from 1601. Nothing that began before Windows started still runs (a Store app that
+/// crashed never wrote its end).
 fn recent(start: u64) -> bool {
     let start = Duration::from_micros(start / 10);
     let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
     let now = now.unwrap_or_default() + Duration::from_secs(11_644_473_600);
-    now.saturating_sub(start) < Duration::from_secs(24 * 3600)
+    // SAFETY: a plain call.
+    let up = Duration::from_millis(unsafe { GetTickCount64() });
+    now.saturating_sub(start) < up.min(Duration::from_secs(24 * 3600))
 }
 
 /// `Microsoft.WindowsCamera_8wekyb3d8bbwe` is `WindowsCamera`.

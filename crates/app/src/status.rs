@@ -649,6 +649,7 @@ mod tests {
             battery: Some(Battery {
                 percent: 50,
                 plugged: false,
+                charging: false,
                 seconds_left: Some(5400),
             }),
             quiet: true,

@@ -1328,7 +1328,8 @@ impl Window {
             }
             if GetForegroundWindow() != self.hwnd {
                 // with a key that means nothing between: Alt alone would open the menu bar of the window in front
-                let key = |k: u8, flags: KEYBD_EVENT_FLAGS| keybd_event(k, 0, flags, 0);
+                let key =
+                    |k: u8, flags: KEYBD_EVENT_FLAGS| keybd_event(k, 0, flags, logic::OWN_KEYS);
                 key(VK_MENU.0 as u8, KEYBD_EVENT_FLAGS(0));
                 key(0xE8, KEYBD_EVENT_FLAGS(0));
                 key(0xE8, KEYEVENTF_KEYUP);

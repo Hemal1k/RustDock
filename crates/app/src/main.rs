@@ -421,6 +421,7 @@ mod tests {
             battery: Some(system::Battery {
                 percent: 64,
                 plugged: true,
+                charging: true,
                 seconds_left: None,
             }),
             listening: vec!["Teams".into()],

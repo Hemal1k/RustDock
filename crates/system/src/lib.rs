@@ -39,6 +39,8 @@ use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 pub struct Battery {
     pub percent: u8,
     pub plugged: bool,
+    /// The charge grows now; plugged in, a laptop may hold it at 80 %.
+    pub charging: bool,
     /// The time left on battery, when Windows knows it.
     pub seconds_left: Option<u32>,
 }
@@ -120,11 +122,13 @@ pub(crate) fn simulated_old_gpu() -> bool {
 fn battery() -> Option<Battery> {
     const NO_BATTERY: u8 = 128;
     const UNKNOWN: u8 = 255;
+    const CHARGING: u8 = 8;
     let s = power_status()?;
     let there = s.BatteryFlag != NO_BATTERY && s.BatteryLifePercent != UNKNOWN;
     there.then_some(Battery {
         percent: s.BatteryLifePercent.min(100),
         plugged: s.ACLineStatus == 1,
+        charging: s.ACLineStatus == 1 && s.BatteryFlag & CHARGING != 0,
         seconds_left: (s.BatteryLifeTime != u32::MAX && s.ACLineStatus != 1)
             .then_some(s.BatteryLifeTime),
     })
@@ -209,8 +213,15 @@ impl Watch {
             // SAFETY: the apartment of this thread; it ends with the program.
             let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
             let mut known = notifications::list_if_allowed();
+            let mut stamp = notifications::stamp();
             loop {
                 std::thread::sleep(Duration::from_secs(1));
+                // Windows writes each change into its files: without one there is nothing to ask about
+                let new = notifications::stamp();
+                if new.is_some() && new == stamp {
+                    continue;
+                }
+                stamp = new;
                 let now = notifications::list_if_allowed();
                 if now != known {
                     known = now;

@@ -190,7 +190,12 @@ fn mouse_messages(event: MouseEvent, version: u32) -> Vec<u32> {
 
 impl TrayIcon {
     fn is(&self, window: usize, id: u32, guid: &GUID) -> bool {
-        (self.window == window && self.id == id) || (*guid != GUID::zeroed() && self.guid == *guid)
+        let none = GUID::zeroed();
+        if *guid != none && self.guid != none {
+            // two icons of one window may have the same number and other GUIDs
+            return self.guid == *guid;
+        }
+        self.window == window && self.id == id
     }
 
     pub fn window(&self) -> HWND {
@@ -220,10 +225,8 @@ impl TrayIcon {
         let Some(rest) = other.strip_prefix(&path).and_then(|r| r.strip_prefix(':')) else {
             return false;
         };
-        rest.starts_with(&self.id.to_string())
-            || rest
-                .split_once(':')
-                .is_some_and(|(_, title)| title == self.title.to_lowercase())
+        let (id, title) = rest.split_once(':').unwrap_or((rest, ""));
+        id == self.id.to_string() || (!title.is_empty() && title == self.title.to_lowercase())
     }
 
     /// Not hidden by its app and not shown by the dock in another way. `signs` = the status signs of the dock are on,
@@ -259,8 +262,9 @@ impl TrayIcon {
 
     /// Tells the app about the mouse, as Explorer does. `at` = the place on the screen.
     pub fn mouse(&self, event: MouseEvent, at: POINT) {
-        if matches!(event, MouseEvent::Down(_) | MouseEvent::DoubleClick(_)) {
-            // the app may come to the front: its menu closes after a click elsewhere only then
+        if !matches!(event, MouseEvent::Enter | MouseEvent::Leave) {
+            // the app may come to the front: its menu closes after a click elsewhere only then (also with the release:
+            // many open the menu only then, and the permission of the press could be used up)
             let mut process = 0;
             // SAFETY: a local value.
             unsafe {
@@ -458,9 +462,6 @@ impl TrayIcon {
         if m.has(NIF_GUID) {
             self.guid = m.guid;
         }
-        if (1..=4).contains(&m.version) {
-            self.version = m.version;
-        }
         if m.has(NIF_MESSAGE) {
             self.callback = m.callback;
         }
@@ -531,6 +532,30 @@ mod tests {
     }
 
     #[test]
+    fn only_its_own_message_sets_the_version() {
+        let mut icons = Icons::default();
+        // the number of the version is the time of a balloon in the other messages
+        let mut m = message(0, 1, 4, "A");
+        m.version = 4;
+        icons.apply(&m);
+        assert_eq!(icons.all[0].version, 0);
+        m.action = NIM_SETVERSION.0;
+        icons.apply(&m);
+        assert_eq!(icons.all[0].version, 4);
+    }
+
+    #[test]
+    fn icons_with_guids_stay_apart() {
+        let mut icons = Icons::default();
+        for n in 1..=2 {
+            let mut m = message(0, 0, NIF_GUID.0, "");
+            m.guid = GUID::from_u128(n);
+            icons.apply(&m);
+        }
+        assert_eq!(icons.all.len(), 2);
+    }
+
+    #[test]
     fn hidden_only_with_the_mask() {
         let mut icons = Icons::default();
         let mut m = message(0, 1, NIF_STATE.0, "");
@@ -555,6 +580,7 @@ mod tests {
         assert!(icon.matches(r"C:\STEAM\steam.exe:2:another title"));
         assert!(icon.matches(r"C:\Steam\steam.exe:9:Steam"));
         assert!(!icon.matches(r"C:\Steam\steam.exe:9:Other"));
+        assert!(!icon.matches(r"C:\Steam\steam.exe:21:Other"));
         assert!(!icon.matches(r"C:\Steam\steam.exe.old:2:Steam"));
         let network = TrayIcon {
             guid: GUID::from_u128(0x7820ae74_23e3_4229_82c1_e41cb67d5b9c),

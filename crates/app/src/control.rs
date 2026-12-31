@@ -896,7 +896,8 @@ fn power_buttons(card: Rect) -> [(PowerMode, Rect); 3] {
 fn battery_state(b: &system::Battery) -> String {
     match (b.plugged, b.percent >= 100, b.seconds_left) {
         (true, true, _) => t("Fully charged").to_string(),
-        (true, false, _) => t("Charging").to_string(),
+        (true, false, _) if b.charging => t("Charging").to_string(),
+        (true, false, _) => t("Plugged in, not charging").to_string(),
         (false, _, Some(s)) if s > 0 => t("{0} h {1} min remaining")
             .replace("{0}", &(s / 3600).to_string())
             .replace("{1}", &(s / 60 % 60).to_string()),
@@ -1973,7 +1974,7 @@ impl Control {
             }
             app.name.clone()
         };
-        std::thread::spawn(move || system::sound::set_app(&name, volume, muted));
+        system::sound::set_app_soon(name, volume, muted);
     }
 
     fn redraw(&self) -> Result<()> {

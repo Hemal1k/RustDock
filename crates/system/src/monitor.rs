@@ -1,6 +1,7 @@
-//! The system monitor: processor and memory in %, the graphics card (its 3D engines, as
+//! The system monitor: processor and memory in %, the graphics card (its busiest engine, as
 //! Task Manager) and its memory, and the network speed down and up.
 
+use std::collections::HashMap;
 use windows::Win32::Foundation::FILETIME;
 use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
@@ -34,7 +35,8 @@ pub struct Monitor {
     at: Option<std::time::Instant>,
     last: Sample,
     gpu: Option<Gpu>,
-    gpu_failed: bool,
+    /// The counters could not be opened then: tried again in a minute.
+    gpu_failed: Option<std::time::Instant>,
     vram_total: Option<u64>,
 }
 
@@ -107,14 +109,14 @@ impl Monitor {
         s
     }
 
-    /// The sum of the 3D engines of all processes in %, and the video memory of the card that uses the most.
+    /// The busiest engine of a card in % (as Task Manager: a video decoder counts too), and the video memory of the card that uses the most.
     fn read_gpu(&mut self, vram: &mut Option<(f64, u64)>) -> Option<f64> {
-        if self.gpu_failed {
+        if (self.gpu_failed).is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(60)) {
             return None;
         }
         let Some(gpu) = &self.gpu else {
             self.gpu = open_gpu();
-            self.gpu_failed = self.gpu.is_none();
+            self.gpu_failed = (self.gpu.is_none()).then(std::time::Instant::now);
             // a rate needs two samples: the first value comes a second later
             return Some(0.0);
         };
@@ -123,12 +125,12 @@ impl Monitor {
             return None;
         }
         if let Some(memory) = gpu.memory
-            && let Some(used) = read_array(memory, true)
+            && let Some(used) = largest(memory, |_| "")
         {
             let total = *self.vram_total.get_or_insert_with(vram_total);
             *vram = Some((used, total));
         }
-        read_array(gpu.engines, false).map(|sum| sum.clamp(0.0, 100.0))
+        largest(gpu.engines, engine).map(|sum| sum.clamp(0.0, 100.0))
     }
 }
 
@@ -140,7 +142,7 @@ fn open_gpu() -> Option<Gpu> {
             return None;
         }
         let mut engines = PDH_HCOUNTER::default();
-        let path = w!(r"\GPU Engine(*engtype_3D)\Utilization Percentage");
+        let path = w!(r"\GPU Engine(*)\Utilization Percentage");
         if PdhAddEnglishCounterW(query, path, 0, &mut engines) != 0 {
             PdhCloseQuery(query);
             return None;
@@ -158,8 +160,14 @@ fn open_gpu() -> Option<Gpu> {
     }
 }
 
-/// The sum of a counter over its instances (the largest one with `max`).
-fn read_array(counter: PDH_HCOUNTER, max: bool) -> Option<f64> {
+/// The engine of an instance ("pid_4_luid_0x0_0xA_phys_0_eng_0_engtype_3D"), the same for all processes.
+fn engine(instance: &str) -> &str {
+    instance.find("luid_").map_or("", |i| &instance[i..])
+}
+
+/// The largest of the groups of instances of a counter, each group as the sum of its instances. Instances with an empty
+/// name of the group stay alone.
+fn largest(counter: PDH_HCOUNTER, group: fn(&str) -> &str) -> Option<f64> {
     // PDH_FMT_NOCAP100: more than 100 % of an engine stays
     let format = PDH_FMT(PDH_FMT_DOUBLE.0 | 0x8000);
     let (mut size, mut count) = (0u32, 0u32);
@@ -176,15 +184,25 @@ fn read_array(counter: PDH_HCOUNTER, max: bool) -> Option<f64> {
             return None;
         }
         let list = std::slice::from_raw_parts(items, count as usize);
-        let values = list
-            .iter()
-            .filter(|i| i.FmtValue.CStatus == 0)
-            .map(|i| i.FmtValue.Anonymous.doubleValue);
-        Some(if max {
-            values.fold(0.0, f64::max)
-        } else {
-            values.sum()
-        })
+        let mut best = 0.0;
+        let mut groups: HashMap<String, f64> = HashMap::new();
+        for i in list.iter().filter(|i| i.FmtValue.CStatus == 0) {
+            let value = i.FmtValue.Anonymous.doubleValue;
+            if value <= 0.0 {
+                continue;
+            }
+            let name = i.szName.to_string().unwrap_or_default();
+            let sum = match group(&name) {
+                "" => value,
+                name => {
+                    let sum = groups.entry(name.into()).or_default();
+                    *sum += value;
+                    *sum
+                }
+            };
+            best = f64::max(best, sum);
+        }
+        Some(best)
     }
 }
 
@@ -226,10 +244,10 @@ fn network_bytes() -> Option<(u64, u64)> {
         let (mut rx, mut tx) = (0, 0);
         for r in rows {
             // 24: the software loopback; the filters of an adapter (bit 2) would count it again
-            if r.OperStatus != IfOperStatusUp
-                || r.Type == 24
-                || r.InterfaceAndOperStatusFlags._bitfield & 2 != 0
-            {
+            // only real adapters (bit 1): what goes through a virtual one (VPN, a switch of Hyper-V) goes through a real
+            // one too
+            let flags = r.InterfaceAndOperStatusFlags._bitfield;
+            if r.OperStatus != IfOperStatusUp || r.Type == 24 || flags & 2 != 0 || flags & 1 == 0 {
                 continue;
             }
             rx += r.InOctets;

@@ -129,8 +129,8 @@ struct Machine {
     /// Win with another key: no Start.
     combo: bool,
     mask: bool,
-    /// The key whose press was swallowed: its release goes too.
-    swallowed: u16,
+    /// The keys whose press was swallowed: their releases go too.
+    swallowed: Vec<u16>,
     /// The settings record a shortcut (`OPTIONS.record` when the key came).
     record: bool,
 }
@@ -156,12 +156,20 @@ fn is_modifier(vk: u16) -> bool {
 }
 
 impl Machine {
+    /// The press goes to the dock, the release with it.
+    fn swallow(&mut self, vk: u16) {
+        if !self.swallowed.contains(&vk) {
+            self.swallowed.push(vk);
+        }
+    }
+
     fn key(&mut self, vk: u16, down: bool, held: Held, shortcuts: &[(u32, usize)]) -> Answer {
         let on = |o: &AtomicBool| o.load(Ordering::Relaxed);
         let mut a = Answer::default();
         if vk == VK_LWIN.0 || vk == VK_RWIN.0 {
             if down {
-                if !self.win_down {
+                // not held yet: a new press, also when the last release never came (Win+L: the lock screen takes it)
+                if !self.win_down || !held.win {
                     (self.win_down, self.combo, self.mask) = (true, false, false);
                 }
             } else {
@@ -193,7 +201,7 @@ impl Machine {
                 // the released Alt does not open the menu bar of the app
                 a.mask = true;
             }
-            self.swallowed = vk;
+            self.swallow(vk);
             a.swallow = true;
             a.key = Some(Key::Shortcut(action));
             return a;
@@ -207,7 +215,7 @@ impl Machine {
             } else if held.alt {
                 a.mask = true;
             }
-            self.swallowed = vk;
+            self.swallow(vk);
             a.swallow = true;
             a.key = Some(Key::Recorded(code));
             return a;
@@ -226,20 +234,23 @@ impl Machine {
             };
             if taken.is_some() {
                 self.mask = true;
-                self.swallowed = vk;
+                self.swallow(vk);
                 a.swallow = true;
                 a.key = taken;
             }
             return a;
         }
         if down && vk == VK_ESCAPE.0 && held.ctrl && on(&OPTIONS.start) {
-            self.swallowed = vk;
+            self.swallow(vk);
             a.swallow = true;
             a.key = Some(Key::Start);
             return a;
         }
-        if !down && vk == self.swallowed && vk != 0 && !is_modifier(vk) {
-            self.swallowed = 0;
+        if !down
+            && !is_modifier(vk)
+            && let Some(i) = self.swallowed.iter().position(|&k| k == vk)
+        {
+            self.swallowed.remove(i);
             a.swallow = true;
         }
         a
@@ -250,7 +261,7 @@ static MACHINE: Mutex<Machine> = Mutex::new(Machine {
     win_down: false,
     combo: false,
     mask: false,
-    swallowed: 0,
+    swallowed: vec![],
     record: false,
 });
 static PENDING: Mutex<Vec<Key>> = Mutex::new(vec![]);
@@ -265,16 +276,16 @@ fn down(vk: VIRTUAL_KEY) -> bool {
 fn mask() {
     // SAFETY: plain calls.
     unsafe {
-        keybd_event(VK_MASK.0 as u8, 0, KEYBD_EVENT_FLAGS(0), 0);
-        keybd_event(VK_MASK.0 as u8, 0, KEYEVENTF_KEYUP, 0);
+        keybd_event(VK_MASK.0 as u8, 0, KEYBD_EVENT_FLAGS(0), logic::OWN_KEYS);
+        keybd_event(VK_MASK.0 as u8, 0, KEYEVENTF_KEYUP, logic::OWN_KEYS);
     }
 }
 
 extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     // SAFETY: Windows gives a KBDLLHOOKSTRUCT with every key.
     let k = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
-    // the own blank keys come back here
-    if code >= 0 && k.flags.0 & LLKHF_INJECTED.0 == 0 {
+    // the own keys come back here; keys of other programs (a mouse with macros, the on-screen keyboard) count
+    if code >= 0 && k.dwExtraInfo != logic::OWN_KEYS {
         let pressed = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
         let held = Held {
             win: down(VK_LWIN) || down(VK_RWIN),
@@ -311,19 +322,26 @@ extern "system" fn hook(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
 
 /// Presses the keys one after another and lets them go in the other order (Win+R).
 pub fn tap(keys: &[VIRTUAL_KEY]) {
-    let input = |k: VIRTUAL_KEY, up: bool| INPUT {
-        r#type: INPUT_KEYBOARD,
-        Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: k,
-                dwFlags: if up {
-                    KEYEVENTF_KEYUP
-                } else {
-                    KEYBD_EVENT_FLAGS(0)
+    let input = |k: VIRTUAL_KEY, up: bool| {
+        let mut flags = KEYBD_EVENT_FLAGS(0);
+        if up {
+            flags |= KEYEVENTF_KEYUP;
+        }
+        // the Win key is one of the added keys of the keyboard
+        if matches!(k, VK_LWIN | VK_RWIN) {
+            flags |= KEYEVENTF_EXTENDEDKEY;
+        }
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: k,
+                    dwFlags: flags,
+                    dwExtraInfo: logic::OWN_KEYS,
+                    ..Default::default()
                 },
-                ..Default::default()
             },
-        },
+        }
     };
     let all: Vec<INPUT> = keys
         .iter()
@@ -356,11 +374,6 @@ impl Hook {
     /// The keys pressed since the last time.
     pub fn take() -> Vec<Key> {
         std::mem::take(&mut *PENDING.lock().unwrap_or_else(PoisonError::into_inner))
-    }
-
-    /// A held Win key is forgotten (the session was locked: its release never comes).
-    pub fn reset() {
-        *MACHINE.lock().unwrap_or_else(PoisonError::into_inner) = Machine::default();
     }
 }
 
@@ -452,6 +465,19 @@ mod tests {
         let held = Held { ctrl: true, ..FREE };
         assert_eq!(m.key(0x1B, true, held, &[]).key, Some(Key::Start));
         assert!(m.key(0x1B, false, held, &[]).swallow);
+        // locked by Win+L, the release of both was lost: the first Win after it opens Start
+        m.key(WIN, true, FREE, &[]);
+        m.key(0x4C, true, HELD, &[]);
+        assert_eq!(m.key(WIN, true, FREE, &[]), Answer::default());
+        m.key(WIN, true, HELD, &[]);
+        assert_eq!(m.key(WIN, false, HELD, &[]).key, Some(Key::Start));
+        // two apps with their keys down at once: both releases are swallowed
+        m.key(WIN, true, FREE, &[]);
+        m.key(0x31, true, HELD, &[]);
+        m.key(0x32, true, HELD, &[]);
+        assert!(m.key(0x31, false, HELD, &[]).swallow && m.key(0x32, false, HELD, &[]).swallow);
+        assert!(!m.key(0x32, false, HELD, &[]).swallow);
+        m.key(WIN, false, HELD, &[]);
         // the release of Win was lost: a digit is a digit
         m.key(WIN, true, HELD, &[]);
         assert_eq!(m.key(0x31, true, FREE, &[]), Answer::default());

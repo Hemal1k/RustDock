@@ -2,6 +2,7 @@
 
 use crate::Ask;
 use std::sync::mpsc::Sender;
+use std::sync::{Mutex, PoisonError};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::Endpoints::*;
 use windows::Win32::Media::Audio::*;
@@ -308,8 +309,38 @@ pub fn apps() -> Vec<AppSound> {
     apps
 }
 
+/// What waits to be set: the app, its volume and its mute.
+type Waiting = (String, Option<f32>, Option<bool>);
+
+/// The values for the apps that Windows did not get yet, and whether a thread hands them over now.
+static WAITING: Mutex<(Vec<Waiting>, bool)> = Mutex::new((vec![], false));
+
+/// As `set_app`, on another thread: one after another, and of the steps of a slider only the last one counts.
+pub fn set_app_soon(name: String, volume: Option<f32>, muted: Option<bool>) {
+    let mut waiting = WAITING.lock().unwrap_or_else(PoisonError::into_inner);
+    match waiting.0.iter_mut().find(|(n, ..)| *n == name) {
+        Some((_, v, m)) => (*v, *m) = (volume.or(*v), muted.or(*m)),
+        None => waiting.0.push((name, volume, muted)),
+    }
+    if std::mem::replace(&mut waiting.1, true) {
+        return;
+    }
+    std::thread::spawn(|| {
+        loop {
+            let mut waiting = WAITING.lock().unwrap_or_else(PoisonError::into_inner);
+            if waiting.0.is_empty() {
+                waiting.1 = false;
+                return;
+            }
+            let (name, volume, muted) = waiting.0.remove(0);
+            drop(waiting);
+            set_app(&name, volume, muted);
+        }
+    });
+}
+
 /// The volume or the mute of all the sessions of an app, by its name.
-pub fn set_app(name: &str, volume: Option<f32>, muted: Option<bool>) {
+fn set_app(name: &str, volume: Option<f32>, muted: Option<bool>) {
     // SAFETY: the apartment of this thread.
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
     let name = name.to_lowercase();
