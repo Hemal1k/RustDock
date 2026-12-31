@@ -30,6 +30,23 @@ pub fn xml(title: &str, text: &str, app: &str) -> String {
     )
 }
 
+/// A notification of an appointment; `join`: the text of its button and the address it opens.
+pub fn reminder(title: &str, text: &str, join: Option<(&str, &str)>) -> bool {
+    show(APP_ID, &with_button(xml(title, text, ""), join)).is_ok()
+}
+
+fn with_button(xml: String, button: Option<(&str, &str)>) -> String {
+    let Some((name, address)) = button else {
+        return xml;
+    };
+    let actions = format!(
+        "<actions><action content=\"{}\" activationType=\"protocol\" arguments=\"{}\"/></actions></toast>",
+        escape(name),
+        escape(address)
+    );
+    xml.replacen("</toast>", &actions, 1)
+}
+
 /// The programs the balloons shown as notifications came from, by their title (the newest last): their icon in the
 /// list of the notifications instead of the icon of the dock (the user, 2026-12-10).
 static SOURCES: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
@@ -99,5 +116,12 @@ mod tests {
         assert!(x.contains("<text>A &amp; B</text><text>&lt;done&gt;</text>"));
         assert!(x.contains("placement=\"attribution\">app &quot;x&quot;<"));
         assert!(!xml("a", "b", "").contains("attribution"));
+        let x = with_button(
+            xml("</toast>", "b", ""),
+            Some(("Join", "https://zoom.us/?a=1&b=\"")),
+        );
+        assert!(x.ends_with("arguments=\"https://zoom.us/?a=1&amp;b=&quot;\"/></actions></toast>"));
+        let doc = XmlDocument::new().unwrap();
+        doc.LoadXml(&HSTRING::from(x)).unwrap();
     }
 }

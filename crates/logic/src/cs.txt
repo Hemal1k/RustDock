@@ -707,3 +707,10 @@ Sunrise	Východ
 Sunset	Západ
 Weather data by {0}	Data o počasí: {0}
 Off as well while the animation effects of Windows are off	Vypnuté i tehdy, když jsou vypnuté efekty animací ve Windows
+In {0} min	Za {0} min
+Join	Připojit se
+5 minutes	5 minut
+10 minutes	10 minut
+15 minutes	15 minut
+Remind before an event	Upozornit před událostí
+A notification of Windows, with a button to join an online meeting	Oznámení Windows, u online schůzky s tlačítkem pro připojení

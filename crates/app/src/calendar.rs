@@ -134,6 +134,49 @@ fn read_events(source: &str, page: i64, cache: &Mutex<Read>) -> Option<Vec<ics::
     Some(calendar.events(page * DAY, (page + 42) * DAY, system::web::utc_to_local))
 }
 
+/// The appointments a reminder was shown for (their subject and start), until the dock ends.
+static REMINDED: Mutex<Vec<(String, i64)>> = Mutex::new(vec![]);
+
+/// The appointments that begin within `minutes` from `now` and were not told yet; all-day ones are not told.
+fn soon(events: &[ics::Event], now: i64, minutes: i64, told: &[(String, i64)]) -> Vec<ics::Event> {
+    let coming = |e: &&ics::Event| {
+        !e.all_day
+            && e.start > now
+            && e.start <= now + minutes * 60
+            && !told.iter().any(|t| t.0 == e.summary && t.1 == e.start)
+    };
+    events.iter().filter(coming).cloned().collect()
+}
+
+/// A notification before an appointment of the internet calendar, with a button for its online meeting. Off unless it
+/// is turned on; Outlook reminds by itself.
+fn remind(source: &str, minutes: i64, cache: &Mutex<Read>) {
+    let st = crate::clock::now();
+    let second = i64::from(st.wHour) * 3600 + i64::from(st.wMinute) * 60 + i64::from(st.wSecond);
+    let now = today() * DAY + second;
+    let Some(events) = read_events(source, today(), cache) else {
+        return;
+    };
+    let mut told = REMINDED.lock().unwrap_or_else(PoisonError::into_inner);
+    told.retain(|t| t.1 > now);
+    for e in soon(&events, now, minutes, &told) {
+        // rounded up: 9 minutes and a half are 10
+        let left = (e.start - now + 59) / 60;
+        let mut text = logic::text::t1("In {0} min", left.to_string());
+        for part in [
+            format!("{} – {}", clock(e.start), clock(e.end)),
+            e.location.clone(),
+        ] {
+            if !part.trim().is_empty() {
+                text = format!("{text} · {part}");
+            }
+        }
+        let join = e.meeting.as_deref().map(|address| (t("Join"), address));
+        shell::notify::reminder(&e.summary, &text, join);
+        told.push((e.summary, e.start));
+    }
+}
+
 /// A page read from Outlook: its first day, the hidden calendars, when, the appointments.
 type OutlookPage = (i64, String, std::time::Instant, Vec<ics::Event>);
 
@@ -220,6 +263,7 @@ fn outlook_events(page: i64, hidden: &str) -> Option<Vec<ics::Event>> {
             start: a.start,
             end: a.end,
             all_day: a.all_day,
+            meeting: None,
         })
         .collect();
     let mut kept = OUTLOOK_PAGES.lock().unwrap_or_else(PoisonError::into_inner);
@@ -872,6 +916,23 @@ impl Calendar {
         self.view.set(View::new(today(), first_day(settings)));
         self.load_notes();
         self.load_events();
+    }
+
+    /// Every minute: tells of an appointment that is about to begin, when it is turned on.
+    pub fn remind(&self, settings: &Settings) {
+        let minutes = match settings.calendar_reminder {
+            1 => 5,
+            2 => 10,
+            3 => 15,
+            4 => 30,
+            _ => return,
+        };
+        let source = settings.calendar_ics.clone();
+        if settings.calendar_source != 2 || source.trim().is_empty() {
+            return;
+        }
+        let cache = self.read.clone();
+        std::thread::spawn(move || remind(&source, minutes, &cache));
     }
 
     /// The appointments of the page of today were read already.
@@ -1819,6 +1880,7 @@ impl Calendar {
             start: day + from * 3600,
             end: day + to * 3600,
             all_day,
+            meeting: None,
         };
         let events = vec![
             event("Dovolená", "", 0, 24, true),
@@ -2299,6 +2361,33 @@ impl Handler for Calendar {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn appointments_to_tell() {
+        let event = |summary: &str, start: i64, all_day: bool| ics::Event {
+            summary: summary.into(),
+            location: String::new(),
+            start,
+            end: start + 3600,
+            all_day,
+            meeting: None,
+        };
+        let now = 1_000_000;
+        let all = [
+            event("began", now, false),
+            event("near", now + 60, false),
+            event("told", now + 90, false),
+            event("day", now + 120, true),
+            event("last", now + 600, false),
+            event("later", now + 601, false),
+        ];
+        let told = [("told".to_string(), now + 90)];
+        let names: Vec<String> = soon(&all, now, 10, &told)
+            .into_iter()
+            .map(|e| e.summary)
+            .collect();
+        assert_eq!(names, ["near", "last"]);
+    }
 
     #[test]
     fn six_weeks_from_the_first_day() {

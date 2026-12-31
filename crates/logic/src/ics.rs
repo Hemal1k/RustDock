@@ -11,6 +11,43 @@ pub struct Event {
     pub start: Seconds,
     pub end: Seconds,
     pub all_day: bool,
+    /// The address of its online meeting.
+    pub meeting: Option<String>,
+}
+
+/// Services of online meetings; a page anywhere else is not offered to be joined.
+const MEETINGS: [&str; 10] = [
+    "zoom.us",
+    "zoomgov.com",
+    "teams.microsoft.com",
+    "teams.live.com",
+    "teams.cloud.microsoft",
+    "meet.google.com",
+    "webex.com",
+    "whereby.com",
+    "meet.jit.si",
+    "gotomeeting.com",
+];
+
+/// The first address of an online meeting in a text.
+fn meeting(text: &str) -> Option<String> {
+    let mut rest = text;
+    while let Some(at) = rest.find("https://") {
+        let from = &rest[at..];
+        let end = from
+            .find(|c: char| c.is_whitespace() || c.is_control() || "<>\"'()[]{}\\^`|".contains(c))
+            .unwrap_or(from.len());
+        let address = from[..end].trim_end_matches(['.', ',', ';', ':', '!']);
+        // the host ends at the first of these; "zoom.us@elsewhere" leads elsewhere
+        let host = address["https://".len()..].split(['/', '?', '#']).next()?;
+        let host = host.to_ascii_lowercase();
+        let known = |m: &str| host == m || host.strip_suffix(m).is_some_and(|h| h.ends_with('.'));
+        if address.len() < 2000 && MEETINGS.iter().any(|m| known(m)) && !host.contains('@') {
+            return Some(address.to_string());
+        }
+        rest = &from["https://".len()..];
+    }
+    None
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -331,6 +368,7 @@ struct Entry {
     id: String,
     summary: String,
     location: String,
+    meeting: Option<String>,
     start: Option<Moment>,
     end: Option<Moment>,
     length: Option<Seconds>,
@@ -466,7 +504,16 @@ impl Calendar {
             match name {
                 "UID" => e.id = value.into(),
                 "SUMMARY" => e.summary = plain(value),
-                "LOCATION" => e.location = plain(value),
+                "LOCATION" => {
+                    e.location = plain(value);
+                    e.meeting = e.meeting.take().or_else(|| meeting(&e.location));
+                }
+                "DESCRIPTION"
+                | "URL"
+                | "X-GOOGLE-CONFERENCE"
+                | "X-MICROSOFT-SKYPETEAMSMEETINGURL" => {
+                    e.meeting = e.meeting.take().or_else(|| meeting(&plain(value)));
+                }
                 "DTSTART" => e.start = Moment::read(parameters, value),
                 "DTEND" => e.end = Moment::read(parameters, value),
                 "DURATION" => e.length = length(value),
@@ -553,6 +600,7 @@ impl Calendar {
                         start: start_here,
                         end,
                         all_day: start.day_only,
+                        meeting: e.meeting.clone(),
                     });
                 }
             }
@@ -686,6 +734,35 @@ mod tests {
                 Calendar::read(&text).events(at(1, 1, 0), at(3, 1, 0), |t| t);
             }
         }
+    }
+
+    #[test]
+    fn online_meetings() {
+        let google = "Join: https://meet.google.com/abc-defg-hij.\nMore";
+        assert_eq!(
+            meeting(google).unwrap(),
+            "https://meet.google.com/abc-defg-hij"
+        );
+        let zoom = "<a href=\"https://us02web.zoom.us/j/123?pwd=x&y=1\">";
+        assert_eq!(
+            meeting(zoom).unwrap(),
+            "https://us02web.zoom.us/j/123?pwd=x&y=1"
+        );
+        for other in [
+            "https://example.com/zoom.us",
+            "https://notzoom.us/j/1",
+            "https://zoom.us@example.com/",
+            "https://zoom.us.example.com/",
+            "http://zoom.us/j/1",
+            "https://",
+        ] {
+            assert_eq!(meeting(other), None, "{other}");
+        }
+        let text = "BEGIN:VEVENT\nSUMMARY:a\nDTSTART:20260105T100000\n\
+            DESCRIPTION:Hi\\n\\nhttps://teams.microsoft.com/l/meet\n up-join/1\nEND:VEVENT";
+        let all = Calendar::read(text).events(at(1, 1, 0), at(2, 1, 0), |t| t);
+        let link = all[0].meeting.as_deref();
+        assert_eq!(link, Some("https://teams.microsoft.com/l/meetup-join/1"));
     }
 
     #[test]

@@ -228,6 +228,8 @@ settings! {
     top_bar_system_start TopBarSystemStart: bool = false,
     /// Own zone layouts, one per line: "name TAB zones", the zones x,y,width,height in percent separated by ;. Earlier versions had one own layout without a name (only the zones).
     zone_custom ZoneCustom: String = "",
+    /// A notification before an appointment of the internet calendar: 0 = off, 5, 10, 15 or 30 minutes.
+    calendar_reminder CalendarReminder: i32 = 0 in 0..=4,
     /// Address or file of an internet calendar (.ics).
     calendar_ics CalendarIcs: String = "",
     /// Window manager: a window dragged with Shift held falls into a zone of the screen.
@@ -579,7 +581,7 @@ mod tests {
 
     #[test]
     fn all_settings_there_and_back() {
-        assert_eq!(Settings::KEYS.len(), 149);
+        assert_eq!(Settings::KEYS.len(), 150);
         let s = Settings {
             weather_city: "Plzeň \"+\" \\ \t".into(),
             magnification: 1.15,

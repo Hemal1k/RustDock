@@ -891,6 +891,10 @@ fn clock(r: &mut Rows) {
             let address = s.calendar_ics.trim().to_lowercase();
             s.calendar_source == 2 && address.starts_with("http://")
         });
+    let before = ["Off", "5 minutes", "10 minutes", "15 minutes", "30 minutes"];
+    let remind = r.choice("Remind before an event", "CalendarReminder", &before);
+    remind.note = Some("A notification of Windows, with a button to join an online meeting");
+    remind.when(|s, _| s.calendar_source == 2);
     r.add("Calendars", None, Row::Calendars)
         .when(|s, f| f.outlook && s.calendar_source == 1);
     let days = ["Automatic", "Monday", "Sunday"];

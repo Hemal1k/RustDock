@@ -5184,6 +5184,9 @@ impl Dock {
                 if tick == 25 {
                     self.calendar.prepare(&self.look().settings);
                 }
+                if tick >= 30 && tick.is_multiple_of(60) {
+                    self.calendar.remind(&self.look().settings);
+                }
                 // the language file changed: the texts follow at once
                 if let Some(l) = crate::language::poll()
                     && l != self.look().settings.language
