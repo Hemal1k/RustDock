@@ -113,7 +113,7 @@ fn options() -> Option<Options> {
             "--workspace" => o.workspace = Some(args.next()?),
             "--pin-start" => o.pin_start = Some(args.next()?),
             "--startup" => o.startup = true,
-            // started by the installer after an update: like the start at sign-in, nothing when a dock runs already
+            // started by the installer or Windows after an update: like the start at sign-in, nothing when a dock runs already
             "--after-update" => o.startup = true,
             watchdog::RESTARTED => o.restarted = args.next()?.parse().ok()?,
             // tests only: never in a released build
@@ -288,6 +288,8 @@ fn start(o: Options) -> Result<ExitCode> {
         autostart::take_over();
         autostart::explorer_verb(verb);
     });
+    #[cfg(feature = "store")]
+    autostart::again_after_update();
     // busy background programs slowed down during full screen; they get their speed back at the end
     let _game = shell::game_mode::GameMode::start(game_file);
     if o.tray {

@@ -21,6 +21,22 @@ pub fn set(on: bool) {
 #[cfg(not(feature = "store"))]
 pub use run::{explorer_verb, take_over, take_setup_choice};
 
+/// The Store closes the dock to update it: Windows starts the new version again. Not after a crash (the watchdog does
+/// that) or a restart of the PC (the StartupTask does). Windows does so only for a dock that ran for a minute.
+#[cfg(feature = "store")]
+pub fn again_after_update() {
+    use windows::Win32::System::Recovery::{
+        RESTART_NO_CRASH, RESTART_NO_HANG, RESTART_NO_REBOOT, RegisterApplicationRestart,
+    };
+    let only_updates = RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT;
+    // SAFETY: a plain call.
+    let asked =
+        unsafe { RegisterApplicationRestart(windows::core::w!("--after-update"), only_updates) };
+    if let Err(e) = asked {
+        crate::diag::error("restart after an update", &e.to_string());
+    }
+}
+
 /// The `desktop:StartupTask` of the package (`store/AppxManifest.xml`); Task Manager → Startup apps switches the same
 /// task.
 #[cfg(feature = "store")]
