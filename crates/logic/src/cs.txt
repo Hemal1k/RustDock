@@ -431,6 +431,7 @@ Eject	Vysunout
 Today	Dnes
 Loading…	Načítání…
 Outlook did not answer.	Outlook neodpověděl.
+The internet calendar could not be loaded.	Internetový kalendář se nepodařilo načíst.
 No appointments	Žádné události
 All day	Celý den
 Open in Outlook	Otevřít v Outlooku

@@ -112,7 +112,7 @@ fn read_events(source: &str, page: i64, cache: &Mutex<Read>) -> Option<Vec<ics::
     let fresh = kept
         .as_ref()
         .is_some_and(|(s, at, _)| s == source && at.elapsed().as_secs() < 15 * 60);
-    if !fresh {
+    let read = || {
         let text = if lower.starts_with("http") || lower.starts_with("webcal") {
             let address = match lower.strip_prefix("webcal") {
                 Some(_) => format!("https{}", &source[6..]),
@@ -122,13 +122,15 @@ fn read_events(source: &str, page: i64, cache: &Mutex<Read>) -> Option<Vec<ics::
         } else {
             std::fs::read_to_string(source).ok()?
         };
-        *kept = Some((
-            source.to_string(),
-            std::time::Instant::now(),
-            ics::Calendar::read(&text),
-        ));
+        // a page of a sign-in or a download that broke off is not a calendar
+        let whole = text.contains("BEGIN:VCALENDAR") && text.contains("END:VCALENDAR");
+        whole.then(|| ics::Calendar::read(&text))
+    };
+    if !fresh && let Some(calendar) = read() {
+        *kept = Some((source.to_string(), std::time::Instant::now(), calendar));
     }
-    let (_, _, calendar) = kept.as_ref()?;
+    // without an answer the last calendar stays; the next look asks again
+    let (_, _, calendar) = kept.as_ref().filter(|k| k.0 == source)?;
     Some(calendar.events(page * DAY, (page + 42) * DAY, system::web::utc_to_local))
 }
 
@@ -1053,7 +1055,12 @@ impl Calendar {
         if self.loading.get() == Some(page.0) {
             self.loading.set(None);
         }
-        *self.events.borrow_mut() = Some(page);
+        let mut events = self.events.borrow_mut();
+        // without an answer the appointments already shown stay
+        let shown = matches!(&*events, Some((p, Some(_))) if *p == page.0);
+        if page.1.is_some() || !shown {
+            *events = Some(page);
+        }
         true
     }
 
@@ -1073,7 +1080,12 @@ impl Calendar {
                     Ok(list)
                 }
             }
-            Some((page, None)) if *page == v.first_shown() => Err("Outlook did not answer."),
+            Some((page, None)) if *page == v.first_shown() => {
+                Err(match self.settings.borrow().calendar_source {
+                    1 => "Outlook did not answer.",
+                    _ => "The internet calendar could not be loaded.",
+                })
+            }
             _ => Err("Loading…"),
         }
     }

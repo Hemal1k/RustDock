@@ -33,6 +33,9 @@ impl Moment {
     fn read(parameters: &str, value: &str) -> Option<Moment> {
         let number = |from: usize, to: usize| value.get(from..to)?.parse::<i64>().ok();
         let date = Date::new(number(0, 4)?, number(4, 6)?, number(6, 8)?);
+        if !(1..=12).contains(&date.month) || !(1..=31).contains(&date.day) {
+            return None;
+        }
         let day = date.days() * DAY;
         if value.len() == 8 {
             return Some(Moment {
@@ -41,7 +44,7 @@ impl Moment {
                 day_only: true,
             });
         }
-        let time = number(9, 11)? * 3600 + number(11, 13)? * 60 + number(13, 15)?;
+        let time = number(9, 11)? * 3600 + number(11, 13)? * 60 + number(13, 15).unwrap_or(0);
         let named = || {
             let mut all = parameters.split(';');
             let name = all.find_map(|p| p.strip_prefix("TZID="))?;
@@ -106,12 +109,15 @@ impl Rule {
                 "YEARLY" => Every::Year,
                 _ => return None,
             },
-            interval: get("INTERVAL").parse().unwrap_or(1).max(1),
+            interval: get("INTERVAL").parse().unwrap_or(1).clamp(1, 10_000),
             count: get("COUNT").parse().ok(),
             until: Moment::read("", get("UNTIL")),
             days: get("BYDAY").split(',').filter_map(day).collect(),
             month_days: numbers("BYMONTHDAY"),
-            months: numbers("BYMONTH"),
+            months: get("BYMONTH")
+                .split(',')
+                .filter_map(|n| n.parse().ok().filter(|m| (1..=12).contains(m)))
+                .collect(),
             positions: numbers("BYSETPOS"),
             week_start: day_name(get("WKST")).unwrap_or(0),
         })
@@ -136,6 +142,22 @@ impl Rule {
             (no_days, no_dates) => (no_days || of_week(*d)) && (no_dates || of_month(*d)),
         };
         (1..=length).filter(fits).map(|d| start + d - 1).collect()
+    }
+
+    /// The days of a whole year by their day of the week ("20MO" = the 20th Monday).
+    fn in_year(&self, year: i64) -> Vec<i64> {
+        let (start, end) = (
+            Date::new(year, 1, 1).days(),
+            Date::new(year + 1, 1, 1).days(),
+        );
+        let fits = |d: &i64| {
+            self.days.iter().any(|&(n, day)| {
+                let nth = (d - start) / 7 + 1;
+                let from_end = -((end - 1 - d) / 7 + 1);
+                weekday(*d) == day && (n == 0 || n == nth || n == from_end)
+            })
+        };
+        (start..end).filter(fits).collect()
     }
 
     /// The days of the period `k` after the first one.
@@ -174,11 +196,18 @@ impl Rule {
                     vec![]
                 }
             }
+            Every::Year
+                if self.months.is_empty()
+                    && self.month_days.is_empty()
+                    && !self.days.is_empty() =>
+            {
+                self.in_year(begin.year + step)
+            }
             Every::Year => {
-                let months = if self.months.is_empty() {
-                    vec![begin.month]
-                } else {
-                    self.months.clone()
+                let months = match (self.months.is_empty(), self.month_days.is_empty()) {
+                    (false, _) => self.months.clone(),
+                    (true, true) => vec![begin.month],
+                    (true, false) => (1..=12).collect(),
                 };
                 let month = |m| Date::month_start(begin.year + step, m);
                 let all = months
@@ -308,6 +337,8 @@ struct Entry {
     rule: Option<Rule>,
     /// Days taken out of the repeats.
     without: Vec<Moment>,
+    /// Days added to them.
+    with: Vec<Moment>,
     /// This one stands in place of that repeat.
     replaces: Option<Moment>,
     cancelled: bool,
@@ -395,8 +426,12 @@ impl Calendar {
         let mut inner = 0;
         for (name, parameters, value) in text.lines().filter_map(split) {
             match (name, value) {
-                ("BEGIN", "VEVENT") => entry = Some(Entry::default()),
-                ("END", "VEVENT") => calendar.entries.extend(entry.take()),
+                // an alarm that never ends must not hide the events after it
+                ("BEGIN", "VEVENT") => (entry, inner) = (Some(Entry::default()), 0),
+                ("END", "VEVENT") => {
+                    calendar.entries.extend(entry.take());
+                    inner = 0;
+                }
                 ("BEGIN", "STANDARD" | "DAYLIGHT") => {
                     change = Some((None, None, 0, 0));
                 }
@@ -441,6 +476,12 @@ impl Calendar {
                     e.without
                         .extend(days.filter_map(|v| Moment::read(parameters, v)));
                 }
+                "RDATE" => {
+                    // a period is its beginning and its end
+                    let days = value.split(',').map(|v| v.split('/').next().unwrap_or(v));
+                    e.with
+                        .extend(days.filter_map(|v| Moment::read(parameters, v)));
+                }
                 "RECURRENCE-ID" => e.replaces = Moment::read(parameters, value),
                 "STATUS" => e.cancelled = value == "CANCELLED",
                 _ => {}
@@ -474,16 +515,33 @@ impl Calendar {
                 _ => 0,
             };
             let mut without = e.without.clone();
-            if e.rule.is_some() {
+            if e.rule.is_some() || !e.with.is_empty() {
                 without.extend(replaced(e));
             }
             let out: Vec<_> = without.iter().map(|m| (here(m), m.day_only)).collect();
+            let mut rule = e.rule.clone();
+            // the end in UTC of an appointment on the clock of the user
+            if let Some(u) = rule.as_mut().and_then(|r| r.until.as_mut())
+                && u.zone == Zone::Utc
+                && start.zone == Zone::Local
+            {
+                (u.at, u.zone) = (local(u.at), Zone::Local);
+            }
             // a day more: the clock there can be behind the one here
-            for at in repeats(start, e.rule.as_ref(), to + DAY, &self.zones) {
-                let start_here = here(&Moment {
+            let mut moments: Vec<_> = repeats(start, rule.as_ref(), to + DAY, &self.zones)
+                .into_iter()
+                .map(|at| Moment {
                     at,
                     ..start.clone()
-                });
+                })
+                .collect();
+            for m in &e.with {
+                if !moments.contains(m) {
+                    moments.push(m.clone());
+                }
+            }
+            for m in moments {
+                let (at, start_here) = (m.at, here(&m));
                 let end = start_here + length.max(0);
                 let gone = |&(m, day_only): &(Seconds, bool)| {
                     m == start_here || (day_only && m == at - at.rem_euclid(DAY))
@@ -570,6 +628,14 @@ mod tests {
         );
         assert_eq!(rule("FREQ=DAILY;UNTIL=20260106"), [(1, 5), (1, 6)]);
         assert_eq!(rule("FREQ=YEARLY"), [(1, 5)]);
+        assert_eq!(rule("FREQ=YEARLY;BYDAY=20MO"), [(5, 18)]);
+        assert_eq!(rule("FREQ=YEARLY;BYDAY=-1TH"), [(12, 31)]);
+        assert_eq!(
+            rule("FREQ=YEARLY;BYMONTHDAY=13;COUNT=2"),
+            [(1, 13), (2, 13)]
+        );
+        // the user is an hour after UTC: the last one is at 9:00 UTC
+        assert_eq!(rule("FREQ=DAILY;UNTIL=20260106T090000Z"), [(1, 5), (1, 6)]);
         // no such day: it ends
         assert_eq!(rule("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30"), []);
     }
@@ -582,6 +648,44 @@ mod tests {
             BEGIN:VEVENT\r\nUID:a\r\nRECURRENCE-ID:20260108T100000\r\nSTATUS:CANCELLED\r\n\
             DTSTART:20260108T100000";
         assert_eq!(starts(text), [(1, 5, 10), (1, 7, 15)]);
+    }
+
+    #[test]
+    fn added_days() {
+        let text = "DTSTART:20260105T100000\r\nRDATE:20260109T120000,20260105T100000";
+        assert_eq!(starts(text), [(1, 5, 10), (1, 9, 12)]);
+    }
+
+    #[test]
+    fn an_alarm_without_an_end() {
+        let text = "DTSTART:20260105T1000\r\nBEGIN:VALARM\r\nEND:VEVENT\r\n\
+            BEGIN:VEVENT\r\nDTSTART:20260106T100000";
+        assert_eq!(starts(text), [(1, 5, 10), (1, 6, 10)]);
+    }
+
+    /// Whatever the text is, reading ends without a panic (which would end the dock).
+    #[test]
+    fn damaged_texts() {
+        let good = format!(
+            "{ZONES}BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Čaj\r\nDTSTART;TZID=Eastern:20260105T100000\r\n\
+            RRULE:FREQ=MONTHLY;INTERVAL=1;BYDAY=-1FR;UNTIL=20270301T000000Z\r\nDURATION:P1DT2H\r\n\
+            EXDATE:20260106T100000\r\nEND:VEVENT\r\n"
+        );
+        let good: Vec<char> = good.chars().collect();
+        let swaps = ['9', '-', ':', ';', '=', '\n', 'Ž', '0'];
+        for i in 0..good.len() {
+            let mut text = good.clone();
+            text[i] = swaps[i % swaps.len()];
+            let changed: String = text.iter().collect();
+            let cut: String = good[..i].iter().collect();
+            let mut doubled = good.clone();
+            for _ in 0..12 {
+                doubled.insert(i, '9');
+            }
+            for text in [changed, cut, doubled.iter().collect()] {
+                Calendar::read(&text).events(at(1, 1, 0), at(3, 1, 0), |t| t);
+            }
+        }
     }
 
     #[test]
