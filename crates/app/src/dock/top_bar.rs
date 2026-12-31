@@ -474,6 +474,7 @@ impl TopBar {
         d.start.set_side(side);
         d.calendar.set_side(side);
         d.control.set_side(side);
+        d.weather_window.set_side(side);
         if let Some(t) = d.tray() {
             t.overflow.set_side(side);
         }
@@ -525,7 +526,11 @@ impl TopBar {
                 programs::open(&format!(r"{profile}\Downloads"), "", false);
                 Ok(())
             }
-            Hit::Status => d.control.toggle(at, &s),
+            Hit::Status => {
+                // the signs are drawn a little inside (see `paint`)
+                let inner = Rect::new(r.x + 8.0, r.y, r.w - 16.0, r.h);
+                d.status_click(&self.window, inner, at)
+            }
             Hit::Clock => {
                 d.calendar.toggle(at, &s)?;
                 if d.calendar.shown() {

@@ -36,6 +36,134 @@ pub struct Weather {
     pub glyph: Option<char>,
     pub text: String,
     pub tip: String,
+    /// What the window of the weather shows.
+    pub forecast: Option<Forecast>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sky {
+    Clear,
+    Partly,
+    Cloudy,
+    Fog,
+    Rain,
+    Snow,
+    Storm,
+}
+
+impl Sky {
+    /// From the weather codes of WMO, which the service uses.
+    fn of(code: i64) -> Sky {
+        match code {
+            0 | 1 => Sky::Clear,
+            2 => Sky::Partly,
+            3 => Sky::Cloudy,
+            45 | 48 => Sky::Fog,
+            71..=77 | 85 | 86 => Sky::Snow,
+            95.. => Sky::Storm,
+            _ => Sky::Rain,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Sky::Clear => "clear",
+            Sky::Partly => "partly cloudy",
+            Sky::Cloudy => "cloudy",
+            Sky::Fog => "fog",
+            Sky::Rain => "rain",
+            Sky::Snow => "snow",
+            Sky::Storm => "storm",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hour {
+    /// Seconds on the clock of the place.
+    pub at: i64,
+    pub temp: f64,
+    pub sky: Sky,
+    pub light: bool,
+    /// How likely rain is, in percent.
+    pub rain: i64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Day {
+    pub day: i64,
+    pub low: f64,
+    pub high: f64,
+    pub sky: Sky,
+    pub rain: i64,
+}
+
+/// The weather now, every third of the next hours, and the week.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Forecast {
+    pub temp: f64,
+    pub feels: f64,
+    pub wind: f64,
+    pub humidity: f64,
+    pub sky: Sky,
+    pub light: bool,
+    /// What the sun does next: whether it rises, and when.
+    pub sun: Option<(bool, i64)>,
+    pub hours: Vec<Hour>,
+    pub days: Vec<Day>,
+}
+
+const ASKED: &str = "current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day\
+    &hourly=temperature_2m,weather_code,precipitation_probability,is_day\
+    &daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset\
+    &timezone=auto&forecast_days=7&forecast_hours=24";
+/// Every which hour is shown.
+const STEP: usize = 3;
+
+/// The answer of the forecast; an hour or a day that misses something is left out.
+fn forecast(text: &str) -> Option<Forecast> {
+    let json: Value = serde_json::from_str(text).ok()?;
+    let (now, hourly, daily) = (&json["current"], &json["hourly"], &json["daily"]);
+    let time = |v: &Value| v.as_str().and_then(crate::weather_window::moment);
+    let times = |v: &Value| v["time"].as_array().map_or(0, Vec::len);
+    let hour = |i: usize| {
+        Some(Hour {
+            at: time(&hourly["time"][i])?,
+            temp: hourly["temperature_2m"][i].as_f64()?,
+            sky: Sky::of(hourly["weather_code"][i].as_i64()?),
+            light: hourly["is_day"][i].as_i64() != Some(0),
+            rain: hourly["precipitation_probability"][i].as_i64().unwrap_or(0),
+        })
+    };
+    let day = |i: usize| {
+        Some(Day {
+            day: time(&daily["time"][i])? / logic::date::DAY,
+            low: daily["temperature_2m_min"][i].as_f64()?,
+            high: daily["temperature_2m_max"][i].as_f64()?,
+            sky: Sky::of(daily["weather_code"][i].as_i64()?),
+            rain: daily["precipitation_probability_max"][i]
+                .as_i64()
+                .unwrap_or(0),
+        })
+    };
+    // sunrise and sunset of today and tomorrow: the first one still to come
+    let at = time(&now["time"]);
+    let sun = (0..times(daily).min(2))
+        .flat_map(|i| [(true, &daily["sunrise"][i]), (false, &daily["sunset"][i])])
+        .filter_map(|(rises, v)| Some((rises, time(v)?)))
+        .find(|(_, when)| at.is_some_and(|at| *when > at));
+    let temp = now["temperature_2m"].as_f64()?;
+    Some(Forecast {
+        temp,
+        feels: now["apparent_temperature"].as_f64().unwrap_or(temp),
+        wind: now["wind_speed_10m"].as_f64().unwrap_or(0.0),
+        humidity: now["relative_humidity_2m"].as_f64().unwrap_or(0.0),
+        sky: Sky::of(now["weather_code"].as_i64()?),
+        light: now["is_day"].as_i64() != Some(0),
+        sun,
+        hours: (0..times(hourly)).step_by(STEP).filter_map(hour).collect(),
+        days: (0..times(daily)).filter_map(day).collect(),
+    })
 }
 
 /// "Praha, Hlavní město Praha, Česko" and where it is.
@@ -94,26 +222,8 @@ pub fn search(name: &str, count: usize) -> Vec<Place> {
     system::web::get_text(&address).map_or(vec![], |text| places(&text))
 }
 
-/// The weather codes of WMO, which the service uses: the sign and what it means.
-fn describe(code: i64) -> (char, &'static str) {
-    match code {
-        0 | 1 => ('\u{E706}', "clear"),
-        2 => ('\u{E753}', "partly cloudy"),
-        3 => ('\u{E753}', "cloudy"),
-        45 | 48 => ('\u{E753}', "fog"),
-        71..=77 | 85 | 86 => ('\u{E753}', "snow"),
-        95.. => ('\u{E753}', "storm"),
-        _ => ('\u{E753}', "rain"),
-    }
-}
-
-/// The temperature and the code from the answer of the forecast.
-fn current(text: &str) -> Option<(i64, i64)> {
-    let json: Value = serde_json::from_str(text).ok()?;
-    let now = &json["current"];
-    let temp = now["temperature_2m"].as_f64()?.round() as i64;
-    Some((temp, now["weather_code"].as_i64()?))
-}
+/// The signs of the weather among the status icons: a clear sky, or not.
+pub const SIGNS: [char; 2] = ['\u{E706}', '\u{E753}'];
 
 /// The place of the city ("Name, Region, Country" chosen from the suggestions: that region, several towns share a name).
 pub fn place_of(city: &str) -> Option<Place> {
@@ -128,20 +238,21 @@ pub fn place_of(city: &str) -> Option<Place> {
 /// The weather now at a place. Waits for the service: not on the thread of the windows.
 pub fn now(city: &str, place: &Place) -> Weather {
     let address = format!(
-        "https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code&latitude={}&longitude={}",
+        "https://api.open-meteo.com/v1/forecast?{ASKED}&latitude={}&longitude={}",
         place.lat, place.lon
     );
-    let Some((temp, code)) = system::web::get_text(&address)
+    let Some(all) = system::web::get_text(&address)
         .ok()
-        .and_then(|text| current(&text))
+        .and_then(|text| forecast(&text))
     else {
         return failed();
     };
-    let (glyph, what) = describe(code);
+    let temp = all.temp.round() as i64;
     Weather {
-        glyph: Some(glyph),
+        glyph: Some(SIGNS[usize::from(all.sky != Sky::Clear)]),
         text: format!("{temp} °C"),
-        tip: format!("{city}: {temp} °C, {}", t(what)),
+        tip: format!("{city}: {temp} °C, {}", t(all.sky.name())),
+        forecast: Some(all),
     }
 }
 
@@ -180,6 +291,14 @@ pub fn failed() -> Weather {
 }
 
 #[cfg(test)]
+const EXAMPLE: &str = include_str!("../tests/forecast.json");
+
+#[cfg(test)]
+pub fn example() -> Forecast {
+    forecast(EXAMPLE).unwrap()
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -194,10 +313,27 @@ mod tests {
         assert_eq!(list[0].label, "Plzeň, Plzeňský kraj, Česko");
         assert_eq!(list[1].label, "Praha, Česko");
         assert!(places("{}").is_empty());
-        let forecast =
+    }
+
+    #[test]
+    fn forecast_of_the_service() {
+        let w = example();
+        assert_eq!(
+            (w.temp, w.feels, w.sky, w.light),
+            (6.9, 3.7, Sky::Cloudy, false)
+        );
+        assert_eq!((w.hours.len(), w.days.len()), (8, 7));
+        assert_eq!(w.hours[1].at - w.hours[0].at, 3 * 3600);
+        assert_eq!((w.days[3].sky, w.days[2].rain), (Sky::Snow, 80));
+        // at two in the night the sunrise is next
+        let (rises, at) = w.sun.unwrap();
+        assert!(rises && at % logic::date::DAY == 8 * 3600 + 60);
+        // the service may leave everything but the temperature out
+        let bare =
             r#"{"current":{"time":"2026-12-05T10:00","temperature_2m":-2.6,"weather_code":71}}"#;
-        assert_eq!(current(forecast), Some((-3, 71)));
-        assert_eq!(describe(71).1, "snow");
-        assert_eq!(describe(0).0, '\u{E706}');
+        let w = forecast(bare).unwrap();
+        assert_eq!((w.sky, w.sun, w.hours.len()), (Sky::Snow, None, 0));
+        assert!(forecast("{}").is_none() && forecast("<html>").is_none());
+        assert_eq!(crate::weather_window::moment("2026-13-01T00:00"), None);
     }
 }

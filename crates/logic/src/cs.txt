@@ -699,3 +699,10 @@ Menu of the Start button	Nabídka tlačítka Start
 Force quit	Vynutit ukončení
 Choose a colour	Vybrat barvu
 Pin to Rust Dock Start	Připnout na Start Rust Docku
+Now	Teď
+Feels like	Pocitově
+Wind	Vítr
+Humidity	Vlhkost
+Sunrise	Východ
+Sunset	Západ
+Weather data by {0}	Data o počasí: {0}

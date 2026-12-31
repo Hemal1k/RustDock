@@ -49,6 +49,8 @@ pub enum Special {
     Update,
     /// The shield of Windows Security.
     Shield,
+    /// The weather: the left button opens its window.
+    Weather,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -203,8 +205,14 @@ impl Signs {
         match self.all.get(i)? {
             Sign::Update => Some(Special::Update),
             Sign::Shield(_) => Some(Special::Shield),
+            Sign::Glyph { .. } if self.weather(i) => Some(Special::Weather),
+            Sign::Number(_) if i > 0 && self.weather(i - 1) => Some(Special::Weather),
             _ => None,
         }
+    }
+
+    fn weather(&self, i: usize) -> bool {
+        matches!(self.all[i], Sign::Glyph { glyph, .. } if crate::weather::SIGNS.contains(&glyph))
     }
 
     /// Where each one begins, and its width.
@@ -446,6 +454,9 @@ pub fn explain(now: &Status) -> String {
             };
         let names: Vec<String> = now.bluetooth_devices.iter().map(with_battery).collect();
         lines.push(format!("Bluetooth: {}", names.join(", ")));
+    }
+    if now.weather.is_some() {
+        lines.push(crate::weather::tip());
     }
     lines.retain(|l| !l.is_empty());
     lines.join("\n")

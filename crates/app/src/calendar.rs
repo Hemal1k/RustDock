@@ -78,7 +78,7 @@ fn on_day(e: &ics::Event, day: i64) -> bool {
 }
 
 /// "14:05" in the format of the user, from seconds on the clock of the user.
-fn clock(at: i64) -> String {
+pub(crate) fn clock(at: i64) -> String {
     let d = Date::from_days(at.div_euclid(DAY));
     let second = at.rem_euclid(DAY);
     let st = SYSTEMTIME {
@@ -483,7 +483,7 @@ fn today_text(today: i64) -> String {
 }
 
 /// "po", "út" … from Monday.
-fn day_names() -> Vec<String> {
+pub(crate) fn day_names() -> Vec<String> {
     (0..7).map(|i| locale(LOCALE_SABBREVDAYNAME1 + i)).collect()
 }
 

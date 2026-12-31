@@ -65,6 +65,9 @@ struct WeatherState {
     place: Option<crate::weather::Place>,
     now: Option<crate::weather::Weather>,
     at: Option<Instant>,
+    /// When `now` was read, and whether a later reading failed (the older weather stays for a while).
+    good: Option<Instant>,
+    failed: bool,
     busy: bool,
     waiting: Option<(String, Instant)>,
 }
@@ -84,6 +87,9 @@ type WeatherCame = std::sync::Arc<
         )>,
     >,
 >;
+
+/// Weather that old is still shown when a new reading fails.
+const WEATHER_KEPT: Duration = Duration::from_secs(3 * 3600);
 
 /// How long Restart and Shut down of the search wait for the second Enter.
 const ARMED: Duration = Duration::from_secs(5);
@@ -798,6 +804,7 @@ pub struct Dock {
     /// The weather among the status icons, and what a reading brings (from its thread).
     weather: RefCell<WeatherState>,
     weather_came: WeatherCame,
+    weather_window: Rc<crate::weather_window::WeatherWindow>,
     /// Pins that lead nowhere (`programs::gone`, small letters): those of the last look, and those a look in the
     /// background found now. A pin goes only when two looks two minutes apart found it gone.
     doubtful: RefCell<HashSet<String>>,
@@ -1015,6 +1022,7 @@ impl Dock {
             toast_anchor: Cell::default(),
             weather: RefCell::default(),
             weather_came: WeatherCame::default(),
+            weather_window: crate::weather_window::WeatherWindow::new(ui)?,
             doubtful: RefCell::default(),
             gone_came: GoneCame::default(),
             monitor_sampler: RefCell::default(),
@@ -2387,9 +2395,13 @@ impl Dock {
             return;
         }
         let place = if w.city == city {
-            // no location yet: looked at again soon, the user may allow it in Windows meanwhile
-            let lost = city.is_empty() && w.now.as_ref().is_some_and(|n| n.glyph.is_none());
-            let every = Duration::from_secs(if lost { 60 } else { 30 * 60 });
+            // no location yet (the user may allow it in Windows meanwhile) or no network: looked at again soon
+            let lost = w.failed || w.now.as_ref().is_some_and(|n| n.glyph.is_none());
+            let every = Duration::from_secs(match lost {
+                true if city.is_empty() => 60,
+                true => 120,
+                false => 30 * 60,
+            });
             let due = w.at.is_none_or(|at| at.elapsed() >= every);
             if !due && !(city.is_empty() && crate::weather::take_answered()) {
                 return;
@@ -2502,12 +2514,20 @@ impl Dock {
             let mut w = self.weather.borrow_mut();
             w.busy = false;
             w.waiting = None;
+            let same = w.city == city;
             w.city = city;
             w.place = place;
-            crate::weather::set_tip(&now.tip);
-            w.now = Some(now);
+            w.failed = now.glyph.is_none();
+            let fresh = |at: Instant| at.elapsed() < WEATHER_KEPT;
+            let kept = same && w.failed && w.good.is_some_and(fresh);
+            if !kept {
+                crate::weather::set_tip(&now.tip);
+                w.good = (!w.failed).then(Instant::now);
+                w.now = Some(now);
+            }
             w.at = Some(Instant::now());
         }
+        self.weather_window.refresh(self.forecast())?;
         if self.settings_window.shown() {
             self.settings_window.refresh_facts()?;
         }
@@ -3062,6 +3082,7 @@ impl Dock {
         self.start.set_side(side);
         self.calendar.set_side(side);
         self.control.set_side(side);
+        self.weather_window.set_side(side);
         if let Some(t) = self.tray() {
             t.overflow.set_side(side);
         }
@@ -3087,6 +3108,39 @@ impl Dock {
         }
     }
 
+    /// The left button on the status icons (at `r` of the window of a dock or of the top bar): the control center, on
+    /// the sign of the weather its window.
+    pub(crate) fn status_click(&self, window: &Window, r: Rect, at: POINT) -> Result<()> {
+        let mut mouse = POINT::default();
+        // SAFETY: a local struct.
+        let _ = unsafe { GetCursorPos(&mut mouse) };
+        let (on, scale) = (window.to_screen(r), window.scale());
+        let x = (mouse.x - on.left) as f32 / scale;
+        let y = (mouse.y - on.top) as f32 / scale;
+        let gfx = self.window.ui().gfx();
+        let local = Rect::new(0.0, 0.0, r.w, r.h);
+        let special = self.signs.borrow().special_at(gfx, local, x, y);
+        if special == Some(status::Special::Weather)
+            && let Some((place, forecast)) = self.forecast()
+        {
+            self.control.close_now();
+            return self.weather_window.toggle(at, place, forecast);
+        }
+        self.weather_window.close_now();
+        self.control.toggle(at, &self.look().settings)
+    }
+
+    /// The name of the place (without the region and the country) and its weather.
+    fn forecast(&self) -> Option<(String, crate::weather::Forecast)> {
+        let w = self.weather.borrow();
+        let forecast = w.now.as_ref()?.forecast.clone()?;
+        let place = match w.city.split(',').next().map(str::trim) {
+            Some(city) if !city.is_empty() => city.to_string(),
+            _ => t("Current location").to_string(),
+        };
+        Some((place, forecast))
+    }
+
     fn click(&self, part: Part) -> Result<()> {
         let Some(l) = self.layers() else {
             return Ok(());
@@ -3108,9 +3162,7 @@ impl Dock {
                 }
                 Ok(())
             }
-            Part::Status => self
-                .control
-                .toggle(self.above(self.mid(r)), &self.look().settings),
+            Part::Status => self.status_click(&self.window, r, self.above(self.mid(r))),
             Part::Lang | Part::Usb if self.menu_closed.take() => Ok(()),
             Part::Lang => self
                 .menu
@@ -4327,8 +4379,10 @@ impl Dock {
     /// Closes the pop-ups but `keep` (the dock, the second dock and the top bar).
     pub(crate) fn dismiss_except(&self, keep: Keep) {
         self.close_app_menu();
+        // the weather has its sign among the status icons (`status_click`)
         if keep != Keep::Control {
             self.control.close_now();
+            self.weather_window.close_now();
         }
         if keep != Keep::Calendar {
             self.calendar.close_now();
@@ -4352,6 +4406,7 @@ impl Dock {
     fn watch_outside(&self) {
         let overflow = self.tray().is_some_and(|t| t.overflow.shown());
         let open = self.control.shown()
+            || self.weather_window.shown()
             || self.calendar.shown()
             || self.start.shown()
             || self.menu.shown()

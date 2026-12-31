@@ -28,6 +28,7 @@ mod start;
 mod status;
 mod tray;
 mod weather;
+mod weather_window;
 mod zone_editor;
 
 use config::{Pin, Settings, store};
@@ -568,6 +569,9 @@ mod tests {
             menu.save_png(&folder.join(format!("menu-{name}.png")))?;
             let info = ui::Info::picture(gfx, "Zóny: Čtyři čtvrtiny", &colors, back)?;
             info.save_png(&folder.join(format!("info-{name}.png")))?;
+            let forecast = weather::example();
+            let shot = weather_window::picture(gfx, &forecast, &colors, back)?;
+            shot.save_png(&folder.join(format!("weather-{name}.png")))?;
             let start = start::Start::new(ui, &config::test_folder(), None)?;
             let spotlight = spotlight::Spotlight::new(ui, start.clone())?;
             for (page, all, query) in [

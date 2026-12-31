@@ -663,7 +663,7 @@ impl SecondDock {
                 t.overflow
                     .toggle(d.items().hidden.clone(), look.sizes.tray_icon, at)
             }),
-            (Button::Left, Part::Status) => d.control.toggle(at, &look.settings),
+            (Button::Left, Part::Status) => d.status_click(&self.window, r, at),
             (Button::Left, Part::Lang | Part::Usb) if d.menu_was_closed() => Ok(()),
             (Button::Left, Part::Lang) => d.menu.open(d.language_menu(), at),
             (Button::Left, Part::Usb) => d.menu.open(d.drives_menu(), at),
