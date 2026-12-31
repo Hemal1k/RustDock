@@ -248,6 +248,28 @@ pub fn copy(hwnd: HWND, text: &str) -> bool {
     }
 }
 
+/// As `copy`, kept out of the clipboard history and of programs that watch the clipboard (a one-time code).
+pub fn copy_private(hwnd: HWND, text: &str) -> bool {
+    if !copy(hwnd, text) {
+        return false;
+    }
+    // SAFETY: the clipboard is closed again; it owns the memory once SetClipboardData succeeds, else it is freed.
+    unsafe {
+        let format = RegisterClipboardFormatW(windows::core::w!(
+            "ExcludeClipboardContentFromMonitorProcessing"
+        ));
+        if OpenClipboard(Some(hwnd)).is_ok() {
+            if let Ok(memory) = GlobalAlloc(GMEM_MOVEABLE, 4)
+                && SetClipboardData(format, Some(HANDLE(memory.0))).is_err()
+            {
+                let _ = GlobalFree(Some(memory));
+            }
+            let _ = CloseClipboard();
+        }
+    }
+    true
+}
+
 /// Grows with each change of the clipboard.
 pub fn clipboard_number() -> u32 {
     // SAFETY: no arguments.

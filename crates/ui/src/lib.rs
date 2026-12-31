@@ -59,6 +59,7 @@ pub use info::Info;
 pub use layer::Layer;
 pub use menu::{Menu, MenuItem};
 pub use parts::{Group, Plate};
+pub use text_field::copy_private;
 pub use text_field::{
     TextField, clipboard_busy, clipboard_number, clipboard_text, copy as copy_text,
 };

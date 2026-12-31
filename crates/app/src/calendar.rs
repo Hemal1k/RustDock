@@ -258,6 +258,13 @@ fn note_text(n: &Note) -> String {
     n.text.join("\n")
 }
 
+/// The button with the one-time code at the right of the title of a notification at `r`, and the code.
+fn code_place(gfx: &ui::Gfx, note: &Note, r: Rect) -> Option<(Rect, String)> {
+    let code = logic::codes::find(&format!("{}\n{}", note.title, note_text(note)))?;
+    let w = gfx.measure(&code, NOTE_TITLE).ceil() + 34.0;
+    Some((Rect::new(r.x + r.w - 8.0 - w, r.y + 29.0, w, 22.0), code))
+}
+
 /// The height of a notification whose text is `width` wide.
 fn note_height(gfx: &ui::Gfx, width: f32, n: &Note) -> f32 {
     let text = if n.text.is_empty() {
@@ -516,6 +523,8 @@ enum Spot {
     Dismiss(u32),
     /// The rest of a notification: opens its app, as a click on a notification of Windows.
     Open(u32),
+    /// The one-time code in a notification: copied.
+    Copy(u32),
     Today,
     Fold,
     Month,
@@ -722,6 +731,8 @@ pub struct Calendar {
     dismissed_file: Option<PathBuf>,
     /// The card of the notifications keeps its height while open: the calendar does not jump when one goes.
     keep: Cell<f32>,
+    /// The notification whose code was copied, for the tick on its button.
+    copied: Cell<Option<u32>>,
     scroll: Cell<f32>,
     mouse: Cell<(f32, f32)>,
     icons: RefCell<HashMap<String, Option<Rc<Pixels>>>>,
@@ -787,6 +798,7 @@ impl Calendar {
             dismissed: RefCell::new(dismissed),
             dismissed_file,
             keep: Cell::default(),
+            copied: Cell::default(),
             scroll: Cell::default(),
             mouse: Cell::default(),
             icons: RefCell::default(),
@@ -827,6 +839,7 @@ impl Calendar {
         self.hot.set(None);
         self.fade.set_speed(self.window.ui().speed());
         self.fade.reset(None);
+        self.copied.set(None);
         self.keep.set(0.0);
         self.scroll.set(0.0);
         self.keep_card.set(0.0);
@@ -1449,9 +1462,25 @@ impl Calendar {
         let app = Rect::new(app_x, head.y, time_r.x - 6.0 - app_x, head.h);
         p.text(&note.app, app, NOTE_APP, c.text2);
         let mut y = head.y + head.h + 2.0;
+        let code = code_place(p.gfx, note, r);
+        if let Some((at, code)) = &code {
+            p.fill(*at, CONTROL_RADIUS, c.control);
+            p.outline(*at, CONTROL_RADIUS, c.control_stroke);
+            hot.fill(p, Spot::Copy(note.id), *at, CONTROL_RADIUS, c.hover);
+            let done = self.copied.get() == Some(note.id);
+            let sign = if done { '\u{E73E}' } else { '\u{E8C8}' };
+            p.glyph(sign, Rect::new(at.x + 7.0, at.y, 14.0, at.h), 12.0, c.text2);
+            p.text(
+                code,
+                Rect::new(at.x + 26.0, at.y, at.w - 26.0, at.h),
+                NOTE_TITLE,
+                c.text,
+            );
+        }
+        let title_w = code.map_or(r.w - 14.0, |(at, _)| at.x - 8.0 - x);
         p.text(
             &note.title,
-            Rect::new(x, y, r.w - 14.0, 18.0),
+            Rect::new(x, y, title_w, 18.0),
             NOTE_TITLE,
             c.text,
         );
@@ -1744,7 +1773,7 @@ impl Calendar {
             .hover()
             .parts()
             .filter_map(|(spot, _)| match spot {
-                Spot::Dismiss(id) | Spot::Open(id) => Some(id),
+                Spot::Dismiss(id) | Spot::Open(id) | Spot::Copy(id) => Some(id),
                 _ => None,
             })
             .collect();
@@ -1811,10 +1840,10 @@ impl Calendar {
             },
             Note {
                 id: 2,
-                app: "Windows Update".into(),
+                app: "Steam".into(),
                 aumid: String::new(),
-                title: "Restart je potřeba".into(),
-                text: vec![],
+                title: "Nové přihlášení k vašemu účtu na jiném počítači".into(),
+                text: vec!["Váš přihlašovací kód je 482 913".into()],
                 logo: vec![],
                 key: String::new(),
                 time,
@@ -2006,8 +2035,13 @@ impl Calendar {
                 .iter()
                 .find(|(_, r)| r.contains(x, y))
                 .map(|(id, r)| {
+                    let notes = self.notes.borrow();
+                    let note = notes.iter().find(|note| note.id == *id);
+                    let code = note.and_then(|n| code_place(self.window.ui().gfx(), n, *r));
                     if close(r).contains(x, y) {
                         Spot::Dismiss(*id)
+                    } else if code.is_some_and(|(at, _)| at.contains(x, y)) {
+                        Spot::Copy(*id)
                     } else {
                         Spot::Open(*id)
                     }
@@ -2070,6 +2104,18 @@ impl Calendar {
                 return self.redraw();
             }
             Spot::Dismiss(id) => return self.dismiss(&[id]),
+            Spot::Copy(id) => {
+                let notes = self.notes.borrow();
+                let note = notes.iter().find(|n| n.id == id);
+                let gfx = self.window.ui().gfx();
+                if let Some((_, code)) = note.and_then(|n| code_place(gfx, n, Rect::default()))
+                    && ui::copy_private(self.window.hwnd(), &code)
+                {
+                    self.copied.set(Some(id));
+                }
+                drop(notes);
+                return self.redraw();
+            }
             Spot::Open(id) => {
                 let target = self.notes.borrow().iter().find(|n| n.id == id).map(|n| {
                     if n.aumid == shell::notify::APP_ID {
