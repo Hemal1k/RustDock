@@ -3,6 +3,7 @@
 mod json;
 mod pins;
 mod settings;
+pub mod store;
 pub mod tray;
 pub mod workspaces;
 

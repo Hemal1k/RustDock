@@ -788,7 +788,8 @@ impl Start {
         save: Option<&std::path::Path>,
     ) -> Result<Rc<Start>> {
         let read = |name: &str| std::fs::read_to_string(folder.join(name)).unwrap_or_default();
-        let pins = config::tray::read(&read("startpins.json")).unwrap_or_default();
+        let pins = config::store::load(&folder.join("startpins.json"), config::tray::read)
+            .unwrap_or_default();
         let own = model::read_own(&read("startpins-own.json"));
         let usage: HashMap<String, u32> =
             serde_json::from_str(read("app-usage.json").trim_start_matches('\u{feff}'))
@@ -940,7 +941,7 @@ impl Start {
     fn save_pins(&self) {
         if let Some(folder) = &self.save {
             let text = config::tray::write(&self.model.borrow().pins);
-            if let Err(e) = std::fs::write(folder.join("startpins.json"), text) {
+            if let Err(e) = config::store::write(&folder.join("startpins.json"), &text) {
                 crate::diag::error("startpins.json", &e.to_string());
             }
         }
@@ -2484,7 +2485,7 @@ impl Start {
         m.own = own;
         if let Some(folder) = &self.save {
             let text = config::tray::write(&m.pins);
-            if let Err(e) = std::fs::write(folder.join("startpins.json"), text) {
+            if let Err(e) = config::store::write(&folder.join("startpins.json"), &text) {
                 crate::diag::error("startpins.json", &e.to_string());
             }
         }
@@ -2501,7 +2502,7 @@ impl Start {
         };
         let file = folder.join("startpins-own.json");
         let result = match model::write_own(&self.model.borrow().own) {
-            Some(text) => std::fs::write(file, text),
+            Some(text) => config::store::write(&file, &text),
             None if file.exists() => std::fs::remove_file(file),
             None => Ok(()),
         };

@@ -30,7 +30,7 @@ mod tray;
 mod weather;
 mod zone_editor;
 
-use config::{Pin, Settings};
+use config::{Pin, Settings, store};
 use dock::Dock;
 use shell::{HiddenTaskbar, TaskbarState, watchdog};
 use std::path::{Path, PathBuf};
@@ -65,6 +65,8 @@ struct Options {
     pin_start: Option<String>,
     /// Started at sign-in: a second start at the same moment ends at once.
     startup: bool,
+    /// Started again by the watchdog after a crash: how many times in a row.
+    restarted: u32,
     /// Opens and closes the pop-ups in rounds, the memory goes into the log.
     cycle: bool,
 }
@@ -93,6 +95,7 @@ fn options() -> Option<Options> {
             "--workspace" => o.workspace = Some(args.next()?),
             "--pin-start" => o.pin_start = Some(args.next()?),
             "--startup" => o.startup = true,
+            watchdog::RESTARTED => o.restarted = args.next()?.parse().ok()?,
             // tests only: never in a released build
             #[cfg(not(feature = "store"))]
             "--cycle" => o.cycle = true,
@@ -176,9 +179,9 @@ fn runs(mutex: &HSTRING) -> bool {
 }
 
 pub(crate) fn load(folder: &Path) -> (Settings, Vec<Pin>) {
-    let read = |name| std::fs::read_to_string(folder.join(name)).unwrap_or_default();
-    let settings = Settings::from_json(&read("settings.json")).unwrap_or_default();
-    let pins = Pin::read_all(&read("pinned.json")).unwrap_or_default();
+    let settings = store::load(&folder.join("settings.json"), Settings::from_json);
+    let pins = store::load(&folder.join("pinned.json"), Pin::read_all);
+    let (settings, pins) = (settings.unwrap_or_default(), pins.unwrap_or_default());
     (settings, pins)
 }
 
@@ -199,7 +202,7 @@ fn start(o: Options) -> Result<ExitCode> {
         if settings.calendar_source == 0 && system::outlook::available() {
             settings.calendar_source = 1;
         }
-        let _ = std::fs::write(save.join("settings.json"), settings.to_json());
+        let _ = store::write(&save.join("settings.json"), &settings.to_json());
     }
     // the language file first, also on the page of the settings
     settings.language = language::start(settings.language);
@@ -228,12 +231,19 @@ fn start(o: Options) -> Result<ExitCode> {
         2 => 0.85,
         _ => 0.0,
     });
-    let before = TaskbarState::now();
+    let left = save.as_ref().map(|f| f.join(TASKBAR_FILE));
+    let before = TaskbarState::before(left.as_deref());
     if o.hide_taskbar || o.tray {
         // without its guard nothing is taken from Explorer
-        watchdog::start(before)?;
+        let mut options = vec![];
+        if !logic::brand::STORE {
+            options.extend(o.hide_taskbar.then(|| "--hide-taskbar".to_string()));
+            options.extend(o.tray.then(|| "--tray".to_string()));
+        }
+        // a test that ends by itself is not started again
+        watchdog::start(before, o.seconds.is_none().then_some(o.restarted), options)?;
     }
-    let taskbar = o.hide_taskbar.then(|| HiddenTaskbar::new(before));
+    let taskbar = o.hide_taskbar.then(|| HiddenTaskbar::new(before, left));
     // what game mode slowed down is written beside the test copy, else into the temporary folder: never among the
     // files of the installed dock
     let game_file = match &save {
@@ -245,10 +255,8 @@ fn start(o: Options) -> Result<ExitCode> {
     // busy background programs slowed down during full screen; they get their speed back at the end
     let _game = shell::game_mode::GameMode::start(game_file);
     if o.tray {
-        let pins = std::fs::read_to_string(folder.join("tray.json"));
-        let pins = pins.ok().and_then(|t| config::tray::read(&t));
-        let hidden = std::fs::read_to_string(folder.join("tray-hidden.json"));
-        let hidden = hidden.ok().and_then(|t| config::tray::read(&t));
+        let pins = store::load(&folder.join("tray.json"), config::tray::read);
+        let hidden = store::load(&folder.join("tray-hidden.json"), config::tray::read);
         dock.start_tray(pins.unwrap_or_default(), hidden.unwrap_or_default())?;
     }
     // the first start: the guide over the dock, so a look chosen in it shows at once
@@ -281,15 +289,8 @@ fn start(o: Options) -> Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// `--watchdog PROCESS STATE`: the second process, started by the dock itself.
-fn watchdog_options() -> Option<(u32, TaskbarState)> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let [option, dock, state] = args.as_slice() else {
-        return None;
-    };
-    let parsed = (dock.parse().ok()?, TaskbarState(state.parse().ok()?));
-    (option == watchdog::OPTION).then_some(parsed)
-}
+/// The state of the taskbar from before the dock, in the folder of the settings while the dock runs.
+const TASKBAR_FILE: &str = "taskbar.txt";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -307,8 +308,11 @@ fn main() -> ExitCode {
     if args.first().is_some_and(|a| a == "--check") {
         return ExitCode::from(check::run(args.get(1).map(PathBuf::from)));
     }
-    if let Some((dock, before)) = watchdog_options() {
-        watchdog::run(dock, before);
+    // the second process, started by the dock itself
+    if let Some(watched) = watchdog::Watched::read(&args) {
+        watchdog::run(&watched, || {
+            let _ = std::fs::remove_file(config::data_folder().join(TASKBAR_FILE));
+        });
         return ExitCode::SUCCESS;
     }
     let Some(mut o) = options() else {

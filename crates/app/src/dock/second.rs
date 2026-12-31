@@ -678,6 +678,7 @@ impl SecondDock {
                 }
                 Ok(())
             }
+            (Button::Left, Part::App(i)) if i >= look.entries.len() => Ok(()),
             (Button::Left, Part::App(i)) => match look.entries[i].windows.as_slice() {
                 [] => d.start_app(i, false),
                 [one] => {

@@ -455,7 +455,7 @@ impl Dock {
 
     fn save_tray_list(&self, file: &str, list: &[String]) {
         if let Some(folder) = &self.save
-            && let Err(e) = std::fs::write(folder.join(file), config::tray::write(list))
+            && let Err(e) = config::store::write(&folder.join(file), &config::tray::write(list))
         {
             crate::diag::error(file, &e.to_string());
         }

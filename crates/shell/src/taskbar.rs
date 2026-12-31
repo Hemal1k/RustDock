@@ -1,6 +1,7 @@
 //! Hides the taskbar of Windows and brings it back.
 
 use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -21,6 +22,12 @@ impl TaskbarState {
         TaskbarState(unsafe { SHAppBarMessage(ABM_GETSTATE, &mut data) } as u32)
     }
 
+    /// The state left in the file by a dock that did not give the taskbar back, else the current one.
+    pub fn before(file: Option<&Path>) -> TaskbarState {
+        file.and_then(|f| std::fs::read_to_string(f).ok()?.trim().parse().ok())
+            .map_or_else(TaskbarState::now, TaskbarState)
+    }
+
     fn set(self) {
         let mut data = taskbar_data();
         data.lParam = LPARAM(self.0 as isize);
@@ -32,6 +39,13 @@ impl TaskbarState {
     pub fn restore(self) {
         self.set();
         show_all(true);
+    }
+
+    /// Explorer shows its taskbar again, in this state.
+    pub fn is_back(self) -> bool {
+        // SAFETY: a plain call.
+        let shown = explorer_taskbar().is_some_and(|h| unsafe { IsWindowVisible(h) }.as_bool());
+        shown && TaskbarState::now() == self
     }
 }
 
@@ -87,15 +101,22 @@ fn show_all(show: bool) {
 /// The taskbar is hidden as long as this value lives.
 pub struct HiddenTaskbar {
     before: TaskbarState,
+    /// Keeps that state on the disk meanwhile: the dock and its watchdog may both end without giving the taskbar back (a
+    /// power cut), and one that hides by itself would then pass for the user's own choice.
+    file: Option<PathBuf>,
     /// Explorer and the hook that tells when it shows something.
     hook: Cell<(u32, HWINEVENTHOOK)>,
 }
 
 impl HiddenTaskbar {
-    /// `before` = the state to come back to.
-    pub fn new(before: TaskbarState) -> HiddenTaskbar {
+    /// `before` = the state to come back to, kept in `file` too.
+    pub fn new(before: TaskbarState, file: Option<PathBuf>) -> HiddenTaskbar {
+        if let Some(f) = &file {
+            let _ = std::fs::write(f, before.0.to_string());
+        }
         let hidden = HiddenTaskbar {
             before,
+            file,
             hook: Cell::default(),
         };
         // a taskbar that hides by itself gives its place on the screen to windows
@@ -145,6 +166,9 @@ impl Drop for HiddenTaskbar {
         // first the hook: it would hide the taskbar again
         unhook(self.hook.get().1);
         self.before.restore();
+        if let Some(f) = &self.file {
+            let _ = std::fs::remove_file(f);
+        }
     }
 }
 

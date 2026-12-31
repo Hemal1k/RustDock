@@ -1461,7 +1461,7 @@ impl Dock {
         crate::diag::settings_changed(&old.settings, &s);
         crate::diag::apply(s.debug_mode, self.save.as_deref());
         if let Some(folder) = &self.save
-            && let Err(e) = std::fs::write(folder.join("settings.json"), s.to_json())
+            && let Err(e) = config::store::write(&folder.join("settings.json"), &s.to_json())
         {
             crate::diag::error("settings.json", &e.to_string());
         }
@@ -2820,7 +2820,7 @@ impl Dock {
         };
         let look = self.look();
         let icon = hot.filter(|h| match h {
-            Part::App(i) => look.entries[*i].kind == Kind::App,
+            Part::App(i) => look.entries.get(*i).is_some_and(|e| e.kind == Kind::App),
             h => matches!(h, Part::Start | Part::Extra(_)),
         });
         // the magnification starts over an icon and stays until the mouse leaves the dock
@@ -2925,8 +2925,10 @@ impl Dock {
         if let Some(Part::App(i)) = new
             && let Some(l) = self.layers()
         {
-            let (look, r) = (self.look(), l.places.apps[i]);
-            let e = &look.entries[i];
+            let look = self.look();
+            let (Some(e), Some(&r)) = (look.entries.get(i), l.places.apps.get(i)) else {
+                return;
+            };
             if look.settings.show_previews && !e.windows.is_empty() {
                 // from one preview to the next at once
                 self.window.timer(PREVIEW, if shown { 120 } else { 600 });
@@ -2946,10 +2948,13 @@ impl Dock {
         };
         self.tip.hide();
         self.window.stop_timer(HIDE);
-        let r = l.places.apps[i];
+        let (Some(e), Some(icon), Some(&r)) =
+            (look.entries.get(i), look.icons.get(i), l.places.apps.get(i))
+        else {
+            return Ok(());
+        };
         let at = self.above(self.mid(r));
-        self.preview
-            .show(&look.entries[i], look.icons[i].clone(), at)
+        self.preview.show(e, icon.clone(), at)
     }
 
     /// The windows of the app in the preview changed.
@@ -3143,7 +3148,10 @@ impl Dock {
             }
             Part::App(i) => {
                 let look = self.look();
-                match look.entries[i].windows.as_slice() {
+                let Some(e) = look.entries.get(i) else {
+                    return Ok(());
+                };
+                match e.windows.as_slice() {
                     [] => self.start_app(i, false),
                     [one] => {
                         one.activate();
@@ -3151,7 +3159,7 @@ impl Dock {
                     }
                     _ if look.settings.show_previews => self.show_preview(i),
                     all => {
-                        let items = all.iter().map(|w| window_item(&look.entries[i], w));
+                        let items = all.iter().map(|w| window_item(e, w));
                         self.menu.open(items.collect(), self.above(self.mid(r)))
                     }
                 }
@@ -3185,10 +3193,10 @@ impl Dock {
 
     fn start_app(&self, i: usize, new_window: bool) -> Result<()> {
         let look = self.look();
-        let e = &look.entries[i];
-        if e.kind != Kind::App {
+        // the list may have got shorter since the mouse was there
+        let Some(e) = look.entries.get(i).filter(|e| e.kind == Kind::App) else {
             return Ok(());
-        }
+        };
         let pins = self.pins.borrow();
         let pin = e.pin.and_then(|p| pins.get(p));
         let arguments = pin.and_then(|p| p.arguments.as_deref()).unwrap_or_default();
@@ -3281,7 +3289,7 @@ impl Dock {
         change(&mut self.pins.borrow_mut());
         if let Some(folder) = &self.save {
             let text = Pin::write_all(&self.pins.borrow());
-            if let Err(e) = std::fs::write(folder.join("pinned.json"), text) {
+            if let Err(e) = config::store::write(&folder.join("pinned.json"), &text) {
                 crate::diag::error("pinned.json", &e.to_string());
             }
         }
@@ -3293,7 +3301,12 @@ impl Dock {
         let e = &look.entries[i];
         let mut items = vec![];
         if e.kind == Kind::App {
-            let start = self.later(move |d| d.start_app(i, false));
+            // the apps may change while the menu is open: found again by its key
+            let key = e.key().to_string();
+            let start = self.later(move |d| {
+                let at = d.look().entries.iter().position(|e| e.key() == key);
+                at.map_or(Ok(()), |i| d.start_app(i, false))
+            });
             items.push(MenuItem::new('\u{E8A7}', &e.name, start));
         }
         if !e.windows.is_empty() {
@@ -3805,8 +3818,12 @@ impl Dock {
 
     /// The saved workspaces (`workspaces.json`).
     pub fn workspaces(&self) -> config::workspaces::Workspaces {
-        let text = std::fs::read_to_string(self.folder.join("workspaces.json")).unwrap_or_default();
-        config::workspaces::read(&text)
+        let file = self.folder.join("workspaces.json");
+        config::store::load(&file, |t| {
+            serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok()?;
+            Some(config::workspaces::read(t))
+        })
+        .unwrap_or_default()
     }
 
     /// Written only into the test copy.
@@ -3815,7 +3832,7 @@ impl Dock {
             return;
         };
         let text = config::workspaces::write(all);
-        if let Err(e) = std::fs::write(folder.join("workspaces.json"), text) {
+        if let Err(e) = config::store::write(&folder.join("workspaces.json"), &text) {
             crate::diag::error("workspaces.json", &e.to_string());
         }
     }
@@ -4973,7 +4990,7 @@ impl Dock {
             Event::Timer(HIDE) => {
                 let look = self.look();
                 let of_icon = match self.hot.get() {
-                    Some(Part::App(i)) => Some(look.entries[i].key().to_string()),
+                    Some(Part::App(i)) => look.entries.get(i).map(|e| e.key().to_string()),
                     _ => None,
                 };
                 if !self.preview.hovered() && (of_icon.is_none() || of_icon != self.preview.shown())
@@ -4989,7 +5006,8 @@ impl Dock {
                     self.watch.change_volume(wheel.signum() * 0.02);
                 }
                 if let Some(Part::App(i)) = self.hot.get()
-                    && let Some(w) = preview::next(&look.entries[i], wheel)
+                    && let Some(e) = look.entries.get(i)
+                    && let Some(w) = preview::next(e, wheel)
                 {
                     programs::bring_forward(w.hwnd());
                 }
