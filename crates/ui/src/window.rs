@@ -37,6 +37,8 @@ pub struct Ui {
     graphics: CompositionGraphicsDevice,
     palette: Cell<Palette>,
     speed: Cell<f32>,
+    /// "Animation effects" of Windows are off.
+    still: Cell<bool>,
     /// Frosted glass: 0 = as Windows has its transparency, 1 = always, 2 = never.
     glass: Cell<i32>,
     /// Lighter drawing: solid panels and no animations.
@@ -75,6 +77,7 @@ impl Ui {
                 graphics,
                 palette: Cell::new(Palette::of_windows()),
                 speed: Cell::new(1.0),
+                still: Cell::new(!theme::windows_animations()),
                 glass: Cell::new(0),
                 lighter: Cell::new(false),
                 opacity: Cell::new(30.0),
@@ -95,9 +98,10 @@ impl Ui {
     pub(crate) fn graphics(&self) -> &CompositionGraphicsDevice {
         &self.graphics
     }
-    /// How many times longer the animations take; 0 = no animations (also with the lighter drawing).
+    /// How many times longer the animations take; 0 = no animations (also with the lighter drawing
+    /// and while Windows has its own off).
     pub fn speed(&self) -> f32 {
-        if self.lighter.get() {
+        if self.lighter.get() || self.still.get() {
             0.0
         } else {
             self.speed.get()
@@ -1622,6 +1626,8 @@ impl Window {
             | WM_THEMECHANGED => {
                 let (mode, accent) = self.ui.theme.get();
                 self.ui.palette.set(Palette::of(mode, accent));
+                self.ui.still.set(!theme::windows_animations());
+                crate::fade::set_speed(self.ui.speed());
                 let _ = self.apply_theme();
                 // the shadow switched on or off, the colour of the outline
                 let shape = self

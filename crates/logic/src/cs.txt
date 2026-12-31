@@ -706,3 +706,4 @@ Humidity	Vlhkost
 Sunrise	Východ
 Sunset	Západ
 Weather data by {0}	Data o počasí: {0}
+Off as well while the animation effects of Windows are off	Vypnuté i tehdy, když jsou vypnuté efekty animací ve Windows

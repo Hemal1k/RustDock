@@ -104,6 +104,24 @@ impl Palette {
 
 const PERSONALIZE: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
 
+/// "Animation effects" of Windows (Accessibility, Visual effects).
+pub fn windows_animations() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    };
+    let mut on = windows::core::BOOL(1);
+    // SAFETY: the value is a BOOL, as the call wants it.
+    let read = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            Some((&raw mut on).cast()),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+    };
+    read.is_err() || on.as_bool()
+}
+
 /// "Transparency effects" of Windows.
 pub fn windows_transparency() -> bool {
     dword(PERSONALIZE, w!("EnableTransparency")).is_none_or(|v| v != 0)

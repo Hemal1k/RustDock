@@ -521,8 +521,9 @@ fn general(r: &mut Rows, f: &Facts) {
     )
     .when(|s, f| s.glass_mode != 2 && !lighter(s, f));
     let speeds = ["Slow", "Normal", "Fast", "Off"];
-    r.choice("Animation speed", "AnimationSpeed", &speeds)
-        .when(|s, f| !lighter(s, f));
+    let speed = r.choice("Animation speed", "AnimationSpeed", &speeds);
+    speed.note = Some("Off as well while the animation effects of Windows are off");
+    speed.when(|s, f| !lighter(s, f));
     r.keys("general");
 }
 
