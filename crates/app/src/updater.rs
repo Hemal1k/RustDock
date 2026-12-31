@@ -233,10 +233,21 @@ pub fn install(release: &Release, busy: &dyn Fn(String), by_user: bool) -> bool 
         let _ = std::fs::remove_file(&file);
         return fail("the installer changed");
     }
-    // quietly, without its window; for all users the installer asks for administrator rights itself
-    let args = format!("/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE {mode}");
-    shell::programs::open(&file.to_string_lossy(), &args, false);
-    true
+    // quietly, without its window; for all users the installer asks for administrator rights itself. Waits until it
+    // really runs: the dock ends right after this, and a start through the shell on another thread would stay suspended
+    let started = std::process::Command::new(&file)
+        .args([
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/UPDATE",
+            mode,
+        ])
+        .spawn();
+    match started {
+        Ok(_) => true,
+        Err(e) => fail(&format!("the installer did not start: {e}")),
+    }
 }
 
 /// The folders of earlier updates in the temporary folder: removed at the next start.
