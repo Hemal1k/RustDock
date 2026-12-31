@@ -2606,10 +2606,18 @@ impl Start {
             tail.push(MenuItem::line());
             let file = uninstall.or_else(|| exe.clone());
             tail.push(MenuItem::new('\u{E74D}', t("Uninstall"), move || {
-                if let Some(start) = me.upgrade() {
-                    start.window.hide();
+                let Some(start) = me.upgrade() else { return };
+                let found = shell::uninstall::find(&name, file.as_deref().unwrap_or_default());
+                // the question names the program that goes: it can be another one than the app (a part of a suite)
+                if let Some(p) = &found {
+                    let title = logic::text::t1("Uninstall {0}", &p.name);
+                    let text = t("Its own uninstaller will start.");
+                    if !crate::dialogs::confirm(start.window.hwnd(), &title, text) {
+                        return;
+                    }
                 }
-                shell::uninstall::run_uninstaller(file.as_deref());
+                start.window.hide();
+                shell::uninstall::run_uninstaller(found.as_ref());
             }));
         }
         if let Some(exe) = exe {

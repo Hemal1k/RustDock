@@ -430,6 +430,7 @@ Indicators	Značky
 Eject	Vysunout
 Today	Dnes
 Loading…	Načítání…
+Its own uninstaller will start.	Spustí se jeho vlastní odinstalátor.
 Outlook did not answer.	Outlook neodpověděl.
 The internet calendar could not be loaded.	Internetový kalendář se nepodařilo načíst.
 No appointments	Žádné události

@@ -115,10 +115,99 @@ fn number(key: HKEY, name: &str) -> Option<u32> {
     r.is_ok().then_some(value)
 }
 
-/// The UninstallString of the program whose folder holds the file (the deepest folder wins) or whose icon is the file.
-pub fn find_uninstaller(exe: &str) -> Option<String> {
-    let exe = exe.to_lowercase();
-    let (mut best, mut best_length) = (None, 0);
+/// A program Windows knows how to remove.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Installed {
+    pub name: String,
+    command: String,
+    icon: String,
+    folder: String,
+}
+
+fn clean(path: &str) -> String {
+    let path = path.trim_matches(|c| c == '"' || c == ' ');
+    path.trim_end_matches('\\').to_lowercase()
+}
+
+/// The name without what changes from version to version: "7-Zip 24.08 (x64)" = "7-zip".
+fn plain(name: &str) -> String {
+    let mut depth = 0;
+    let outside = |c: &char| {
+        depth += i32::from(*c == '(');
+        let out = depth <= 0;
+        depth -= i32::from(*c == ')');
+        out
+    };
+    let name: String = name.chars().filter(outside).collect();
+    let word = |w: &&str| {
+        let number = w.trim_start_matches('v');
+        let version =
+            number.contains('.') && number.chars().all(|c| c == '.' || c.is_ascii_digit());
+        !version && !matches!(*w, "x64" | "x86" | "64-bit" | "32-bit" | "-" | "version")
+    };
+    let lower = name.to_lowercase();
+    lower
+        .split_whitespace()
+        .filter(word)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// A folder of many programs (or a whole drive) says nothing about one of them.
+fn shared(folder: &str) -> bool {
+    const ALL: [&str; 11] = [
+        "program files",
+        "program files (x86)",
+        "programs",
+        "programdata",
+        "common files",
+        "windows",
+        "system32",
+        "appdata",
+        "local",
+        "roaming",
+        "games",
+    ];
+    let parts: Vec<&str> = folder.split('\\').collect();
+    parts.len() < 2
+        || (parts[1] == "users" && parts.len() < 4)
+        || parts.last().is_some_and(|l| ALL.contains(l))
+}
+
+/// The program an app belongs to: by its name, its icon and its folder. None when two fit the same: better no
+/// uninstaller than the one of another program.
+fn choose<'a>(all: &'a [Installed], name: &str, exe: &str) -> Option<&'a Installed> {
+    let (exe, name) = (clean(exe), plain(name));
+    let score = |p: &Installed| {
+        let same_name = !name.is_empty() && plain(&p.name) == name;
+        let same_icon = !exe.is_empty() && p.icon == exe;
+        let holds = !shared(&p.folder) && exe.starts_with(&format!("{}\\", p.folder));
+        // the deepest folder is the closest one
+        let folder = if holds {
+            100 + p.folder.len().min(260)
+        } else {
+            0
+        };
+        usize::from(same_name) * 1000 + usize::from(same_icon) * 500 + folder
+    };
+    let mut found: Vec<_> = all.iter().map(|p| (score(p), p)).collect();
+    found.retain(|f| f.0 > 0);
+    found.sort_by_key(|f| std::cmp::Reverse(f.0));
+    match &found[..] {
+        [] => None,
+        [a, b, ..] if a.0 == b.0 && a.1.command != b.1.command => None,
+        [a, ..] => Some(a.1),
+    }
+}
+
+/// The uninstaller of an app by its name and its program ("" = not known).
+pub fn find(name: &str, exe: &str) -> Option<Installed> {
+    choose(&installed(), name, exe).cloned()
+}
+
+/// Everything the registry can uninstall.
+fn installed() -> Vec<Installed> {
+    let mut all = vec![];
     let roots = [
         (HKEY_CURRENT_USER, KEY_READ),
         (HKEY_LOCAL_MACHINE, KEY_READ | KEY_WOW64_64KEY),
@@ -157,51 +246,48 @@ pub fn find_uninstaller(exe: &str) -> Option<String> {
             {
                 continue;
             }
-            let found = (|| {
-                let command = text(app, "UninstallString").filter(|c| !c.trim().is_empty())?;
-                if number(app, "SystemComponent") == Some(1) {
-                    return None;
-                }
-                let icon = text(app, "DisplayIcon").map(|i| {
-                    let file = i.split(',').next().unwrap_or_default();
-                    file.trim_matches(|c| c == '"' || c == ' ').to_lowercase()
+            let command = text(app, "UninstallString").filter(|c| !c.trim().is_empty());
+            if let Some(command) = command
+                && number(app, "SystemComponent") != Some(1)
+            {
+                let get = |n: &str| text(app, n).unwrap_or_default();
+                all.push(Installed {
+                    name: get("DisplayName").trim().to_string(),
+                    command,
+                    icon: clean(get("DisplayIcon").split(',').next().unwrap_or_default()),
+                    folder: clean(&get("InstallLocation")),
                 });
-                if icon.as_deref() == Some(exe.as_str()) {
-                    return Some((command, usize::MAX));
-                }
-                let folder = text(app, "InstallLocation")?;
-                let folder = folder
-                    .trim_matches(|c| c == '"' || c == ' ')
-                    .trim_end_matches('\\')
-                    .to_lowercase();
-                // not a whole drive
-                (folder.len() > 3 && exe.starts_with(&format!("{folder}\\")))
-                    .then_some((command, folder.len()))
-            })();
+            }
             // SAFETY: opened above.
             let _ = unsafe { RegCloseKey(app) };
-            if let Some((command, length)) = found
-                && length > best_length
-            {
-                best = Some(command);
-                best_length = length;
-            }
         }
         // SAFETY: opened above.
         let _ = unsafe { RegCloseKey(root) };
-        if best_length == usize::MAX {
-            break;
-        }
     }
-    best
+    all
+}
+
+/// The program and its arguments that remove it. Windows Installer often writes down `/I` (change it), `/X` removes it.
+fn removal(command: &str) -> (String, String) {
+    let (file, args) = split(command);
+    let name = file.rsplit('\\').next().unwrap_or_default().to_lowercase();
+    let change = args.get(..2).is_some_and(|a| a.eq_ignore_ascii_case("/i"));
+    let product = args.get(2..).unwrap_or_default();
+    if matches!(name.as_str(), "msiexec" | "msiexec.exe")
+        && change
+        && product.trim_start_matches([' ', '"']).starts_with('{')
+    {
+        return (file, format!("/X{product}"));
+    }
+    (file, args)
 }
 
 /// Runs the uninstaller of a classic program (its manifest asks for the administrator itself), or opens Installed apps
 /// when none is found.
-pub fn run_uninstaller(exe: Option<&str>) {
-    match exe.and_then(find_uninstaller) {
-        Some(command) => {
-            let (file, args) = split(&command);
+pub fn run_uninstaller(program: Option<&Installed>) {
+    match program {
+        Some(p) => {
+            let (file, args) = removal(&p.command);
             crate::programs::open(&file, &args, false);
         }
         None => crate::programs::open("ms-settings:appsfeatures", "", false),
@@ -211,6 +297,48 @@ pub fn run_uninstaller(exe: Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn program(name: &str, icon: &str, folder: &str) -> Installed {
+        Installed {
+            name: name.into(),
+            command: format!("{name}.exe"),
+            icon: clean(icon),
+            folder: clean(folder),
+        }
+    }
+
+    #[test]
+    fn the_right_program() {
+        let all = [
+            program("Messy tool", "", r"C:\Program Files"),
+            program("7-Zip 24.08 (x64)", r"C:\Program Files\7-Zip\7zFM.exe", ""),
+            program("Suite", "", r"C:\Program Files\Suite"),
+            program("Suite Mail", "", r"C:\Program Files\Suite\Mail"),
+            program("Twin A", "", r"D:\Twins"),
+            program("Twin B", "", r"D:\Twins"),
+        ];
+        let find = |name: &str, exe: &str| choose(&all, name, exe).map(|p| p.name.as_str());
+        assert_eq!(find("7-Zip", ""), Some("7-Zip 24.08 (x64)"));
+        let exe = r"C:\Program Files\7-Zip\7zFM.exe";
+        assert_eq!(find("7-Zip File Manager", exe), Some("7-Zip 24.08 (x64)"));
+        // the folder of all programs belongs to none of them
+        assert_eq!(find("Other", r"C:\Program Files\Other\other.exe"), None);
+        assert_eq!(
+            find("Mail", r"C:\Program Files\Suite\Mail\mail.exe"),
+            Some("Suite Mail")
+        );
+        // two programs in one folder: only the name tells
+        assert_eq!(find("Something", r"D:\Twins\some.exe"), None);
+        assert_eq!(find("Twin B", r"D:\Twins\b.exe"), Some("Twin B"));
+    }
+
+    #[test]
+    fn windows_installer() {
+        let to = |c: &str| removal(c).1;
+        assert_eq!(to("MsiExec.exe /I{12-34}"), "/X{12-34}");
+        assert_eq!(to("MsiExec.exe /X{12-34}"), "/X{12-34}");
+        assert_eq!(to(r#""C:\a\unins.exe" /i{1}"#), "/i{1}");
+    }
 
     #[test]
     fn commands_of_uninstallers() {
